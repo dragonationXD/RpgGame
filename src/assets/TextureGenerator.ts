@@ -1,0 +1,623 @@
+import type Phaser from 'phaser';
+
+function makeCanvas(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+): void {
+  if (scene.textures.exists(key)) return;
+  const tex = scene.textures.createCanvas(key, width, height);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  draw(ctx, width, height);
+  tex.refresh();
+}
+
+function drawPersonSprite(
+  ctx: CanvasRenderingContext2D,
+  options: {
+    coat: string;
+    accent: string;
+    hair: string;
+    skin: string;
+    badge?: 'cross' | 'wrench' | 'book' | 'bag' | 'diamond' | 'helmet';
+  },
+): void {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(24, 41, 12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs / boots
+  ctx.fillStyle = '#252c36';
+  ctx.fillRect(17, 31, 6, 10);
+  ctx.fillRect(25, 31, 6, 10);
+
+  // Torso / coat
+  ctx.fillStyle = options.coat;
+  ctx.beginPath();
+  ctx.roundRect(13, 18, 22, 16, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Accent strap / vest
+  ctx.fillStyle = options.accent;
+  ctx.fillRect(21, 19, 6, 14);
+
+  // Arms
+  ctx.fillStyle = options.coat;
+  ctx.beginPath();
+  ctx.roundRect(8, 20, 6, 12, 3);
+  ctx.roundRect(34, 20, 6, 12, 3);
+  ctx.fill();
+
+  // Hands
+  ctx.fillStyle = options.skin;
+  ctx.beginPath();
+  ctx.arc(11, 32, 3, 0, Math.PI * 2);
+  ctx.arc(37, 32, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = options.skin;
+  ctx.beginPath();
+  ctx.arc(24, 13, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.stroke();
+
+  // Hair / helmet
+  ctx.fillStyle = options.hair;
+  ctx.beginPath();
+  ctx.arc(24, 11, 8.2, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes
+  ctx.fillStyle = '#1b2028';
+  ctx.fillRect(20.5, 13, 2, 2.5);
+  ctx.fillRect(25.5, 13, 2, 2.5);
+
+  // Role badge / prop
+  if (options.badge === 'cross') {
+    ctx.fillStyle = '#e84c4c';
+    ctx.fillRect(22.5, 22, 3, 9);
+    ctx.fillRect(19.5, 25, 9, 3);
+  } else if (options.badge === 'wrench') {
+    ctx.fillStyle = '#d4dde6';
+    ctx.fillRect(35, 23, 3, 12);
+    ctx.beginPath();
+    ctx.arc(36.5, 22, 3.5, 0.4, Math.PI * 1.7);
+    ctx.fill();
+  } else if (options.badge === 'book') {
+    ctx.fillStyle = '#6aa9f5';
+    ctx.fillRect(33, 24, 8, 9);
+    ctx.fillStyle = '#dceaff';
+    ctx.fillRect(34.5, 26, 5, 1.5);
+    ctx.fillRect(34.5, 29, 5, 1.5);
+  } else if (options.badge === 'bag') {
+    ctx.fillStyle = '#d49d4a';
+    ctx.fillRect(33, 25, 8, 7);
+  } else if (options.badge === 'diamond') {
+    ctx.fillStyle = '#c4a1ff';
+    ctx.beginPath();
+    ctx.moveTo(24, 21);
+    ctx.lineTo(28, 26);
+    ctx.lineTo(24, 31);
+    ctx.lineTo(20, 26);
+    ctx.closePath();
+    ctx.fill();
+  } else if (options.badge === 'helmet') {
+    ctx.fillStyle = '#f2b450';
+    ctx.beginPath();
+    ctx.arc(24, 10, 9, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(14, 9.5, 20, 2.5);
+  }
+}
+
+export const TextureGenerator = {
+  generateAll(scene: Phaser.Scene): void {
+    // Ground Tiles (48x48)
+    makeCanvas(scene, 'tile_grass', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#2d4034';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#364d3f';
+      for (let i = 0; i < 12; i += 1) {
+        const x = (i * 19 + 7) % 44;
+        const y = (i * 29 + 5) % 44;
+        ctx.fillRect(x, y, 3, 2);
+      }
+      ctx.fillStyle = '#25352b';
+      ctx.fillRect(12, 16, 4, 2);
+      ctx.fillRect(30, 34, 5, 2);
+    });
+
+    makeCanvas(scene, 'tile_camp', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#475049';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+      ctx.fillStyle = '#535e56';
+      ctx.fillRect(8, 12, 6, 4);
+      ctx.fillRect(28, 30, 5, 3);
+    });
+
+    makeCanvas(scene, 'tile_road', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#3c4148';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#4a5059';
+      ctx.fillRect(2, 2, w - 4, h - 4);
+      ctx.fillStyle = 'rgba(220,220,200,0.08)';
+      ctx.fillRect(6, 18, 8, 2);
+      ctx.fillRect(28, 32, 10, 2);
+    });
+
+    makeCanvas(scene, 'tile_foundry', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#423632';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#2e2421';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, 20, 20);
+      ctx.strokeRect(26, 2, 20, 20);
+      ctx.strokeRect(2, 26, 20, 20);
+      ctx.strokeRect(26, 26, 20, 20);
+      ctx.fillStyle = 'rgba(180, 100, 60, 0.14)';
+      ctx.fillRect(10, 10, 10, 6);
+    });
+
+    makeCanvas(scene, 'tile_rock', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#4f4a45';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#605a54';
+      ctx.beginPath();
+      ctx.arc(14, 18, 8, 0, Math.PI * 2);
+      ctx.arc(34, 34, 9, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'tile_wall', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#22272f';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#363d48';
+      ctx.fillRect(2, 2, w - 4, 28);
+      ctx.strokeStyle = '#4b5563';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(3, 3, w - 6, 26);
+      ctx.fillStyle = '#1b2027';
+      ctx.fillRect(0, 30, w, 18);
+    });
+
+    makeCanvas(scene, 'tile_tree', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#2a3d30';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(24, 39, 15, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5a3f28';
+      ctx.fillRect(20, 26, 8, 13);
+      ctx.fillStyle = '#1f5a38';
+      ctx.beginPath();
+      ctx.arc(24, 21, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b7a4b';
+      ctx.beginPath();
+      ctx.arc(20, 17, 10, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'tile_water', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#204966';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(130, 210, 255, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(6, 16);
+      ctx.quadraticCurveTo(18, 12, 28, 16);
+      ctx.moveTo(16, 32);
+      ctx.quadraticCurveTo(28, 28, 42, 32);
+      ctx.stroke();
+    });
+
+    // Characters
+    makeCanvas(scene, 'player', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#34697a',
+        accent: '#57d6be',
+        hair: '#3a2a20',
+        skin: '#f0c5a0',
+        badge: 'helmet',
+      }),
+    );
+
+    makeCanvas(scene, 'npc_doctor', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#edf2f7',
+        accent: '#d8e3ed',
+        hair: '#2b1e1a',
+        skin: '#e6b793',
+        badge: 'cross',
+      }),
+    );
+
+    makeCanvas(scene, 'npc_mechanic', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#d47431',
+        accent: '#3b424c',
+        hair: '#4a2b18',
+        skin: '#ecc29f',
+        badge: 'wrench',
+      }),
+    );
+
+    makeCanvas(scene, 'npc_investigator', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#425269',
+        accent: '#8db7f0',
+        hair: '#2c3038',
+        skin: '#e4b897',
+        badge: 'book',
+      }),
+    );
+
+    makeCanvas(scene, 'npc_merchant_supply', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#367554',
+        accent: '#e0b15a',
+        hair: '#3c251c',
+        skin: '#d9a47e',
+        badge: 'bag',
+      }),
+    );
+
+    makeCanvas(scene, 'npc_merchant_intel', 48, 48, (ctx) =>
+      drawPersonSprite(ctx, {
+        coat: '#563c78',
+        accent: '#a985f0',
+        hair: '#1f1c26',
+        skin: '#e9c4a5',
+        badge: 'diamond',
+      }),
+    );
+
+    makeCanvas(scene, 'person_alive', 48, 48, (ctx) => {
+      // Soft green beacon halo
+      ctx.fillStyle = 'rgba(88, 207, 133, 0.2)';
+      ctx.beginPath();
+      ctx.arc(24, 24, 21, 0, Math.PI * 2);
+      ctx.fill();
+      drawPersonSprite(ctx, {
+        coat: '#489668',
+        accent: '#b7f5cf',
+        hair: '#3a2b22',
+        skin: '#efc4a0',
+      });
+    });
+
+    makeCanvas(scene, 'person_deceased', 48, 48, (ctx) => {
+      // Muted purple forensic marker ring
+      ctx.strokeStyle = 'rgba(177, 140, 245, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(24, 26, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Fallen silhouette
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(24, 30, 17, 7, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#5a5f6b';
+      ctx.beginPath();
+      ctx.roundRect(10, 22, 22, 11, 5);
+      ctx.fill();
+      ctx.fillStyle = '#b18cf5';
+      ctx.fillRect(18, 23, 5, 9);
+      ctx.fillStyle = '#b8a89d';
+      ctx.beginPath();
+      ctx.arc(34, 24, 6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Clearable Obstacles
+    makeCanvas(scene, 'obstacle_rubble', 48, 48, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(24, 38, 19, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const blocks = [
+        [8, 16, 18, 16, '#7b8088'],
+        [22, 12, 18, 18, '#666b73'],
+        [14, 24, 20, 14, '#8d929b'],
+      ] as const;
+      for (const [x, y, w, h, c] of blocks) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#333840';
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#f2b450';
+      ctx.fillRect(10, 20, 28, 3);
+    });
+
+    makeCanvas(scene, 'obstacle_log', 48, 48, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(24, 36, 20, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#754d2b';
+      ctx.beginPath();
+      ctx.roundRect(4, 18, 40, 16, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#472d17';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#b08354';
+      ctx.beginPath();
+      ctx.ellipse(8, 26, 4, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'obstacle_gate', 48, 48, (ctx) => {
+      ctx.fillStyle = '#3c434d';
+      ctx.fillRect(4, 6, 40, 36);
+      ctx.fillStyle = '#6c7785';
+      for (let x = 8; x <= 36; x += 7) {
+        ctx.fillRect(x, 8, 4, 32);
+      }
+      ctx.fillStyle = '#d9893d';
+      ctx.fillRect(4, 19, 40, 5);
+      ctx.fillStyle = '#f2b450';
+      ctx.fillRect(18, 22, 12, 8);
+    });
+
+    makeCanvas(scene, 'obstacle_boulder', 48, 48, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(24, 39, 19, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#706a64';
+      ctx.beginPath();
+      ctx.moveTo(8, 34);
+      ctx.lineTo(12, 14);
+      ctx.lineTo(28, 10);
+      ctx.lineTo(40, 20);
+      ctx.lineTo(38, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3d3935';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#a89f96';
+      ctx.beginPath();
+      ctx.moveTo(16, 18);
+      ctx.lineTo(26, 16);
+      ctx.lineTo(31, 24);
+      ctx.stroke();
+    });
+
+    // Pickups & Clues
+    const drawPickup = (key: string, color: string, icon: 'box' | 'cross' | 'gear' | 'star') => {
+      makeCanvas(scene, key, 32, 32, (ctx) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(16, 26, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(7, 8, 18, 16, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#11161d';
+        if (icon === 'cross') {
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(14.5, 11, 3, 10);
+          ctx.fillRect(11, 14.5, 10, 3);
+        } else if (icon === 'star') {
+          ctx.fillStyle = '#fff6c2';
+          ctx.beginPath();
+          ctx.moveTo(16, 10);
+          ctx.lineTo(18.5, 15);
+          ctx.lineTo(23, 16);
+          ctx.lineTo(18.5, 17.5);
+          ctx.lineTo(16, 22);
+          ctx.lineTo(13.5, 17.5);
+          ctx.lineTo(9, 16);
+          ctx.lineTo(13.5, 15);
+          ctx.closePath();
+          ctx.fill();
+        } else if (icon === 'gear') {
+          ctx.fillStyle = '#eef4fa';
+          ctx.beginPath();
+          ctx.arc(16, 16, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.fillRect(10, 14, 12, 3);
+        }
+      });
+    };
+
+    drawPickup('pickup_generic', '#58b37a', 'box');
+    drawPickup('pickup_med', '#e05c5c', 'cross');
+    drawPickup('pickup_scrap', '#6f8ea8', 'gear');
+    drawPickup('pickup_relic', '#a882f0', 'star');
+
+    makeCanvas(scene, 'clue_marker', 32, 32, (ctx) => {
+      ctx.fillStyle = 'rgba(106,169,245,0.28)';
+      ctx.beginPath();
+      ctx.arc(16, 16, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7db8ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(14, 14, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(18.5, 18.5);
+      ctx.lineTo(24, 24);
+      ctx.stroke();
+    });
+
+    makeCanvas(scene, 'hazard_steam', 48, 48, (ctx) => {
+      ctx.fillStyle = 'rgba(234, 97, 97, 0.2)';
+      ctx.beginPath();
+      ctx.arc(24, 24, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 190, 120, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(24, 24, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Camp landmarks (decorative)
+    makeCanvas(scene, 'tent_med', 96, 68, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(48, 60, 44, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dce5ee';
+      ctx.beginPath();
+      ctx.roundRect(8, 10, 80, 46, 8);
+      ctx.fill();
+      ctx.fillStyle = '#e85858';
+      ctx.fillRect(42, 20, 12, 28);
+      ctx.fillRect(34, 28, 28, 12);
+      ctx.strokeStyle = '#6f8194';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 10, 80, 46);
+    });
+
+    makeCanvas(scene, 'tent_camp', 92, 64, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(46, 56, 40, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5f6f58';
+      ctx.beginPath();
+      ctx.roundRect(8, 10, 76, 42, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#33402e';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 10, 76, 42);
+      ctx.fillStyle = '#d49a47';
+      ctx.fillRect(8, 18, 76, 5);
+    });
+
+    // Doctor POV Patient Body (Top-down torso & limbs centered on surgical table)
+    makeCanvas(scene, 'patient_body', 420, 440, (ctx) => {
+      // Sterile sheet under patient
+      ctx.fillStyle = '#253947';
+      ctx.beginPath();
+      ctx.roundRect(22, 16, 376, 408, 18);
+      ctx.fill();
+      ctx.strokeStyle = '#3d5c70';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Subtle grid lines on sheet
+      ctx.strokeStyle = 'rgba(130, 200, 230, 0.08)';
+      ctx.lineWidth = 1;
+      for (let y = 48; y < 410; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(28, y);
+        ctx.lineTo(392, y);
+        ctx.stroke();
+      }
+
+      // Shadow under body
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(214, 240, 130, 165, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Legs (draped)
+      ctx.fillStyle = '#334e63';
+      ctx.beginPath();
+      ctx.roundRect(142, 310, 62, 118, 22);
+      ctx.roundRect(216, 310, 62, 118, 22);
+      ctx.fill();
+
+      // Arms
+      ctx.fillStyle = '#e7b995';
+      ctx.beginPath();
+      ctx.roundRect(78, 130, 52, 185, 24);
+      ctx.roundRect(290, 130, 52, 185, 24);
+      ctx.fill();
+      ctx.strokeStyle = '#b98965';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Torso
+      ctx.fillStyle = '#ecc29f';
+      ctx.beginPath();
+      ctx.roundRect(124, 108, 172, 220, 46);
+      ctx.fill();
+      ctx.strokeStyle = '#bc8d68';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Collarbone & chest definition
+      ctx.strokeStyle = 'rgba(165, 115, 82, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(156, 136);
+      ctx.quadraticCurveTo(210, 152, 264, 136);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(158, 198);
+      ctx.quadraticCurveTo(186, 206, 204, 198);
+      ctx.moveTo(216, 198);
+      ctx.quadraticCurveTo(234, 206, 262, 198);
+      ctx.stroke();
+
+      // Surgical drape over lower pelvis
+      ctx.fillStyle = '#2d596b';
+      ctx.beginPath();
+      ctx.roundRect(122, 290, 176, 62, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#4c859c';
+      ctx.stroke();
+
+      // Neck & head
+      ctx.fillStyle = '#e3b48f';
+      ctx.fillRect(190, 82, 40, 34);
+      ctx.fillStyle = '#ecc29f';
+      ctx.beginPath();
+      ctx.ellipse(210, 54, 38, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#b98965';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Hair & closed eyes
+      ctx.fillStyle = '#3b2b20';
+      ctx.beginPath();
+      ctx.arc(210, 44, 39, Math.PI * 0.96, Math.PI * 2.04);
+      ctx.fill();
+      ctx.strokeStyle = '#4e392d';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(188, 56);
+      ctx.quadraticCurveTo(196, 61, 204, 56);
+      ctx.moveTo(216, 56);
+      ctx.quadraticCurveTo(224, 61, 232, 56);
+      ctx.stroke();
+    });
+  },
+};

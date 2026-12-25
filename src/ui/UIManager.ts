@@ -1,0 +1,165 @@
+import { EventBus } from '../core/EventBus';
+import { GameState } from '../core/GameState';
+import { SoundManager } from '../core/SoundManager';
+import type { ModalState } from '../core/types';
+import { I18nManager, t } from '../i18n/I18nManager';
+import { DialogueModal } from './DialogueModal';
+import { HudView } from './HudView';
+import { InventoryModal } from './InventoryModal';
+import { PartyDossierModal } from './PartyDossierModal';
+import { ToastManager } from './ToastManager';
+
+export class UIManager {
+  private hud: HudView;
+  private modalHost: HTMLElement;
+  private inventoryModal = new InventoryModal();
+  private partyModal = new PartyDossierModal();
+  private dialogueModal = new DialogueModal();
+  private currentModal: ModalState = { type: 'none' };
+  private worldStarted = false;
+
+  constructor(uiRoot: HTMLElement) {
+    new ToastManager(uiRoot);
+    this.hud = new HudView(uiRoot);
+
+    this.modalHost = document.createElement('div');
+    this.modalHost.className = 'hidden';
+    uiRoot.appendChild(this.modalHost);
+
+    this.bindEvents();
+    this.bindGlobalHotkeys();
+  }
+
+  isAnyModalOpen(): boolean {
+    return this.currentModal.type !== 'none';
+  }
+
+  private bindEvents(): void {
+    EventBus.on('world:started', () => {
+      this.worldStarted = true;
+      this.hud.setVisible(!GameState.inDoctorMinigame);
+    });
+
+    EventBus.on('state:changed', () => {
+      const showHud = this.worldStarted && !GameState.inDoctorMinigame;
+      this.hud.setVisible(showHud);
+    });
+
+    EventBus.on('doctor:start', () => {
+      this.hud.setVisible(false);
+    });
+
+    EventBus.on('doctor:complete', () => {
+      if (this.worldStarted) {
+        this.hud.setVisible(true);
+      }
+    });
+
+    EventBus.on('modal:open', (modal) => {
+      this.currentModal = modal;
+      if (modal.type === 'party' && modal.initialTab) {
+        this.partyModal.setTab(modal.initialTab);
+      }
+      this.renderCurrentModal();
+    });
+
+    EventBus.on('modal:close', () => {
+      this.currentModal = { type: 'none' };
+      this.modalHost.classList.add('hidden');
+      this.modalHost.innerHTML = '';
+    });
+
+    EventBus.on('locale:changed', () => {
+      this.hud.render();
+      if (this.currentModal.type !== 'none') {
+        this.renderCurrentModal();
+      }
+    });
+  }
+
+  private renderCurrentModal(): void {
+    if (this.currentModal.type === 'none') {
+      this.modalHost.classList.add('hidden');
+      this.modalHost.innerHTML = '';
+      return;
+    }
+
+    this.modalHost.classList.remove('hidden');
+    switch (this.currentModal.type) {
+      case 'inventory':
+        this.inventoryModal.render(this.modalHost);
+        break;
+      case 'party':
+        this.partyModal.render(this.modalHost);
+        break;
+      case 'npc':
+        this.dialogueModal.renderNpc(this.modalHost, this.currentModal.npcId);
+        break;
+      case 'person':
+        this.dialogueModal.renderPerson(this.modalHost, this.currentModal.personId);
+        break;
+      case 'clue':
+        this.dialogueModal.renderClue(
+          this.modalHost,
+          this.currentModal.personId,
+          this.currentModal.alreadyDiscovered,
+        );
+        break;
+      case 'victory':
+        this.dialogueModal.renderVictory(this.modalHost);
+        break;
+    }
+  }
+
+  /** Centralized global hotkey handler preventing duplicate listeners or key conflicts. */
+  private bindGlobalHotkeys(): void {
+    window.addEventListener('keydown', (event) => {
+      if (!this.worldStarted || GameState.inDoctorMinigame) return;
+      if (event.repeat) return;
+
+      const key = event.key.toLowerCase();
+
+      if (key === 'escape') {
+        if (this.isAnyModalOpen()) {
+          event.preventDefault();
+          SoundManager.uiClick();
+          EventBus.emit('modal:close');
+        }
+        return;
+      }
+
+      if (key === 'e') {
+        event.preventDefault();
+        SoundManager.uiClick();
+        if (this.currentModal.type === 'inventory') {
+          EventBus.emit('modal:close');
+        } else {
+          EventBus.emit('modal:open', { type: 'inventory' });
+        }
+        return;
+      }
+
+      if (key === 'p' || key === 'tab') {
+        event.preventDefault();
+        SoundManager.uiClick();
+        if (this.currentModal.type === 'party') {
+          EventBus.emit('modal:close');
+        } else {
+          EventBus.emit('modal:open', { type: 'party', initialTab: 'squad' });
+        }
+        return;
+      }
+
+      if (key === 'l') {
+        event.preventDefault();
+        SoundManager.uiClick();
+        I18nManager.toggleLocale();
+        EventBus.emit('toast:show', {
+          message: t('game.langSwitched'),
+          kind: 'info',
+          durationMs: 1800,
+        });
+      }
+    });
+  }
+}

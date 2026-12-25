@@ -1,0 +1,190 @@
+import { EventBus } from '../core/EventBus';
+import { GameState } from '../core/GameState';
+import { SoundManager } from '../core/SoundManager';
+import { TOOL_NAME_KEYS } from '../data/party';
+import { MAP_HEIGHT, MAP_WIDTH, TILE_SIZE, ZONES } from '../data/worldMap';
+import { I18nManager, t } from '../i18n/I18nManager';
+
+export class HudView {
+  private root: HTMLElement;
+  private minimapCanvas!: HTMLCanvasElement;
+  private minimapCtx!: CanvasRenderingContext2D | null;
+  private visible = false;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud-layer hidden';
+    parent.appendChild(this.root);
+    this.render();
+  }
+
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.root.classList.toggle('hidden', !visible);
+    if (visible) this.render();
+  }
+
+  render(): void {
+    if (!this.visible) return;
+    const snap = GameState.getSnapshot();
+    const hpPct = Math.round((snap.hp / snap.maxHp) * 100);
+    const stPct = Math.round((snap.stamina / snap.maxStamina) * 100);
+
+    const injuriesHtml =
+      snap.injuries.length > 0
+        ? snap.injuries
+            .map((inj) => `<span class="chip chip-injury">${t(`injury.${inj.type}`)}</span>`)
+            .join('')
+        : `<span class="chip chip-healthy">${t('ui.healthy')}</span>`;
+
+    const langLabel = I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es';
+
+    this.root.innerHTML = `
+      <div class="hud-top-left">
+        <div class="hud-header-row">
+          <span class="hud-zone-badge">${t(`zone.${snap.currentZone}`)}</span>
+          <span class="hud-credits">${t('ui.credits', { amount: snap.credits })}</span>
+        </div>
+        <div class="stat-row">
+          <div class="stat-label">
+            <span>${t('ui.hp')}</span>
+            <span>${snap.hp} / ${snap.maxHp}</span>
+          </div>
+          <div class="stat-bar-track">
+            <div class="stat-bar-fill hp" style="width:${hpPct}%"></div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-label">
+            <span>${t('ui.stamina')}</span>
+            <span>${snap.stamina} / ${snap.maxStamina}</span>
+          </div>
+          <div class="stat-bar-track">
+            <div class="stat-bar-fill stamina" style="width:${stPct}%"></div>
+          </div>
+        </div>
+        <div class="hud-meta-row">
+          <span class="chip chip-tool">${t(TOOL_NAME_KEYS[snap.toolTier])} (${t('ui.toolTier', { tier: snap.toolTier })})</span>
+          <span>${t('ui.casesResolved', { done: snap.resolvedCount, total: snap.totalPersons })}</span>
+        </div>
+        <div class="injury-chips">${injuriesHtml}</div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="hud-minimap-card">
+          <div class="hud-minimap-header">
+            <span>${t('zone.base_camp')}</span>
+            <span class="hud-minimap-count">${snap.resolvedCount}/${snap.totalPersons}</span>
+          </div>
+          <canvas id="hud-minimap" width="180" height="135"></canvas>
+        </div>
+        <div class="hud-actions">
+          <button class="hud-btn" data-action="party">${t('ui.partyBtn')}</button>
+          <button class="hud-btn" data-action="inventory">${t('ui.inventoryBtn')}</button>
+          <button class="hud-btn lang-btn" data-action="lang">${langLabel}</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom-bar">
+        <span class="key-hint"><span class="kbd">WASD</span> ${t('game.controls.move')}</span>
+        <span class="key-hint"><span class="kbd">E</span> ${t('game.controls.inventory')}</span>
+        <span class="key-hint"><span class="kbd">F</span> ${t('game.controls.pickup')}</span>
+        <span class="key-hint"><span class="kbd">I</span> ${t('game.controls.interact')}</span>
+        <span class="key-hint"><span class="kbd">P</span> ${t('game.controls.party')}</span>
+        <span class="key-hint"><span class="kbd">L</span> ${t('game.controls.lang')}</span>
+      </div>
+    `;
+
+    this.root.querySelector('[data-action="party"]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:open', { type: 'party', initialTab: 'squad' });
+    });
+    this.root.querySelector('[data-action="inventory"]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:open', { type: 'inventory' });
+    });
+    this.root.querySelector('[data-action="lang"]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      I18nManager.toggleLocale();
+      EventBus.emit('toast:show', {
+        message: t('game.langSwitched'),
+        kind: 'info',
+        durationMs: 1800,
+      });
+    });
+
+    this.minimapCanvas = this.root.querySelector('#hud-minimap') as HTMLCanvasElement;
+    this.minimapCtx = this.minimapCanvas?.getContext('2d') ?? null;
+    this.drawMinimap();
+  }
+
+  private drawMinimap(): void {
+    const ctx = this.minimapCtx;
+    if (!ctx) return;
+    const w = this.minimapCanvas.width;
+    const h = this.minimapCanvas.height;
+    const sx = w / MAP_WIDTH;
+    const sy = h / MAP_HEIGHT;
+
+    ctx.fillStyle = '#18242e';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw zones
+    for (const z of ZONES) {
+      ctx.fillStyle = z.mapColor;
+      ctx.fillRect(
+        z.minTileX * sx,
+        z.minTileY * sy,
+        (z.maxTileX - z.minTileX + 1) * sx,
+        (z.maxTileY - z.minTileY + 1) * sy,
+      );
+      if (z.id === 'base_camp') {
+        ctx.strokeStyle = 'rgba(87,214,190,0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(
+          z.minTileX * sx,
+          z.minTileY * sy,
+          (z.maxTileX - z.minTileX + 1) * sx,
+          (z.maxTileY - z.minTileY + 1) * sy,
+        );
+      }
+    }
+
+    // Draw missing person markers if revealed or resolved
+    const snap = GameState.getSnapshot();
+    for (const rec of snap.missingPersons) {
+      if (rec.status === 'rescued') {
+        ctx.fillStyle = '#58cf85';
+        ctx.beginPath();
+        ctx.arc(29 * sx, 21 * sy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (rec.status === 'recovered') {
+        ctx.fillStyle = '#b18cf5';
+        ctx.beginPath();
+        ctx.arc(rec.tileX * sx, rec.tileY * sy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (rec.sectorRevealed) {
+        ctx.strokeStyle = '#f2b450';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rec.tileX * sx, rec.tileY * sy, 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#f2b450';
+        ctx.beginPath();
+        ctx.arc(rec.tileX * sx, rec.tileY * sy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Player dot
+    const ptx = snap.playerX / TILE_SIZE;
+    const pty = snap.playerY / TILE_SIZE;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ptx * sx, pty * sy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#57d6be';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}

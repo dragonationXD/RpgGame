@@ -1,0 +1,288 @@
+export type Locale = 'en' | 'es';
+
+export type PartyRole =
+  | 'physical_specialist'
+  | 'mechanic'
+  | 'investigator'
+  | 'supply_merchant'
+  | 'intel_merchant';
+
+export type InjuryType = 'shrapnel' | 'laceration' | 'burn' | 'contusion';
+
+export type MedicalTool = 'forceps' | 'antiseptic' | 'suture' | 'bandage';
+
+export type MissingPersonFate = 'alive' | 'deceased';
+
+export type MissingPersonStatus = 'missing' | 'clue_found' | 'rescued' | 'recovered';
+
+export type ItemCategory = 'consumable' | 'material' | 'relic' | 'equipment' | 'clue';
+
+export type ZoneId =
+  | 'base_camp'
+  | 'sunken_highway'
+  | 'rusted_foundry'
+  | 'whispering_pines'
+  | 'dead_signal_ridge'
+  | 'quarry_overlook';
+
+export type NpcKind =
+  | 'doctor'
+  | 'mechanic'
+  | 'investigator'
+  | 'merchant_supply'
+  | 'merchant_intel';
+
+export type ObstacleKind = 'rubble' | 'log' | 'gate' | 'boulder';
+
+export type HazardKind = 'steam' | 'spark';
+
+export type EquipSlot = 'hands' | 'harness';
+
+export interface ItemDefinition {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  category: ItemCategory;
+  buyPrice: number;
+  sellPrice: number;
+  stackable: boolean;
+  iconColor: string;
+  healHp?: number;
+  restoreStamina?: number;
+  cureMinorInjury?: boolean;
+  equipSlot?: EquipSlot;
+  injuryRiskReduction?: number;
+  maxStaminaBonus?: number;
+}
+
+export interface InventorySlot {
+  itemId: string;
+  quantity: number;
+}
+
+export interface InjuryInstance {
+  id: string;
+  type: InjuryType;
+  severity: 1 | 2;
+  bodyZoneKey: string;
+}
+
+export interface PartyMember {
+  id: string;
+  name: string;
+  role: PartyRole;
+  roleKey: string;
+  bioKey: string;
+  perkKey: string;
+  spriteKey: string;
+  isPlayer: boolean;
+  accentColor: string;
+}
+
+export interface ShopOffer {
+  itemId: string;
+  price: number;
+}
+
+export interface IntelOffer {
+  id: string;
+  personId: string;
+  zoneId: ZoneId;
+  price: number;
+  nameKey: string;
+  descKey: string;
+}
+
+export interface UpgradeRecipe {
+  tier: 2 | 3;
+  nameKey: string;
+  descKey: string;
+  credits: number;
+  materials: Array<{ itemId: string; quantity: number }>;
+}
+
+export interface NpcDefinition {
+  id: string;
+  name: string;
+  kind: NpcKind;
+  roleKey: string;
+  greetingKey: string;
+  spriteKey: string;
+  tileX: number;
+  tileY: number;
+  buyCategories?: ItemCategory[];
+  shopOffers?: ShopOffer[];
+  intelOffers?: IntelOffer[];
+  sellMultiplier?: number;
+}
+
+export interface MissingPersonDefinition {
+  id: string;
+  name: string;
+  zoneId: ZoneId;
+  tileX: number;
+  tileY: number;
+  fixedFate?: MissingPersonFate;
+  clueTileX: number;
+  clueTileY: number;
+  clueItemId: string;
+  clueNoteKey: string;
+  recoveryItemId?: string;
+  rewardCredits: number;
+  hintKey: string;
+  aliveDialogueKey: string;
+  deceasedDialogueKey: string;
+  resolvedAliveKey: string;
+  resolvedDeceasedKey: string;
+  requiredObstacleId?: string;
+}
+
+export interface MissingPersonRecord {
+  id: string;
+  name: string;
+  zoneId: ZoneId;
+  tileX: number;
+  tileY: number;
+  fate: MissingPersonFate;
+  status: MissingPersonStatus;
+  clueDiscovered: boolean;
+  sectorRevealed: boolean;
+  clueNoteKey: string;
+  hintKey: string;
+  rewardCredits: number;
+  recoveryItemId?: string;
+  aliveDialogueKey: string;
+  deceasedDialogueKey: string;
+  resolvedAliveKey: string;
+  resolvedDeceasedKey: string;
+}
+
+export interface WorldPickupDef {
+  id: string;
+  itemId: string;
+  quantity: number;
+  tileX: number;
+  tileY: number;
+  spriteKey: 'pickup_generic' | 'pickup_med' | 'pickup_scrap' | 'pickup_relic';
+}
+
+export interface ObstacleDef {
+  id: string;
+  kind: ObstacleKind;
+  tileX: number;
+  tileY: number;
+  nameKey: string;
+  baseStaminaCost: number;
+  baseInjuryChance: number;
+  minToolTier: 1 | 2 | 3;
+  loot: Array<{ itemId: string; quantity: number }>;
+}
+
+export interface HazardDef {
+  id: string;
+  kind: HazardKind;
+  tileX: number;
+  tileY: number;
+  damage: number;
+  injuryType: InjuryType;
+  intervalMs: number;
+  phaseOffsetMs: number;
+}
+
+export interface ZoneDef {
+  id: ZoneId;
+  nameKey: string;
+  minTileX: number;
+  minTileY: number;
+  maxTileX: number;
+  maxTileY: number;
+  mapColor: string;
+}
+
+export interface ClueNodeDef {
+  id: string;
+  personId: string;
+  tileX: number;
+  tileY: number;
+  itemId: string;
+}
+
+export interface WoundState {
+  id: string;
+  injuryId: string | null;
+  type: InjuryType;
+  bodyZoneKey: string;
+  x: number;
+  y: number;
+  steps: MedicalTool[];
+  currentStepIndex: number;
+  stepProgress: number;
+  stitchNodesHit: number;
+  treated: boolean;
+  isPractice: boolean;
+}
+
+export type DoctorGrade = 'S' | 'A' | 'B' | 'C';
+
+export interface DoctorMinigameResult {
+  completed: boolean;
+  aborted: boolean;
+  failed: boolean;
+  grade: DoctorGrade;
+  stabilityRemaining: number;
+  mistakes: number;
+  hpRestored: number;
+  staminaRestored: number;
+  curedInjuryIds: string[];
+  woundsTreated: number;
+  totalWounds: number;
+}
+
+export interface PromptTarget {
+  key: 'F' | 'I';
+  labelKey: string;
+  labelParams?: Record<string, string | number>;
+  worldX: number;
+  worldY: number;
+}
+
+export type ModalState =
+  | { type: 'none' }
+  | { type: 'inventory' }
+  | { type: 'party'; initialTab?: 'squad' | 'cases' }
+  | { type: 'npc'; npcId: string }
+  | { type: 'person'; personId: string }
+  | { type: 'clue'; personId: string; alreadyDiscovered: boolean }
+  | { type: 'victory' };
+
+export interface GameStateSnapshot {
+  hp: number;
+  maxHp: number;
+  stamina: number;
+  maxStamina: number;
+  credits: number;
+  toolTier: 1 | 2 | 3;
+  injuries: InjuryInstance[];
+  inventory: InventorySlot[];
+  equipped: Partial<Record<EquipSlot, string>>;
+  currentZone: ZoneId;
+  playerX: number;
+  playerY: number;
+  missingPersons: MissingPersonRecord[];
+  clearedObstacleIds: string[];
+  collectedPickupIds: string[];
+  discoveredCluePersonIds: string[];
+  purchasedIntelIds: string[];
+  expeditionComplete: boolean;
+  rescuedCount: number;
+  recoveredCount: number;
+  resolvedCount: number;
+  totalPersons: number;
+  inDoctorMinigame: boolean;
+}
+
+export interface ToastPayload {
+  message: string;
+  kind?: 'info' | 'success' | 'warn' | 'error';
+  durationMs?: number;
+}
