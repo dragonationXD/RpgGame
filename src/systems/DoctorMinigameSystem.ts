@@ -588,22 +588,26 @@ export class DoctorMinigameSystem {
       .filter((w) => !w.treated && w.type === 'limb_infection')
       .map((w) => ({ injuryId: w.injuryId, zoneKey: w.bodyZoneKey }));
 
+    const resolvedInjuryIds = this.wounds
+      .filter((w) => w.treated && w.injuryId !== null)
+      .map((w) => w.injuryId as string);
+
     if (aborted) {
       return {
         completed: false,
         aborted: true,
         failed: false,
         patientDied: false,
-        lostEyes: [],
-        lostTeethGained: 0,
-        lostLimbs: [],
+        lostEyes: [...this.sessionLostEyes],
+        lostTeethGained: this.sessionLostTeeth,
+        lostLimbs: [...this.sessionLostLimbs],
         persistedInfections,
         grade: 'C',
         stabilityRemaining: this.stability,
         mistakes: this.mistakes,
         hpRestored: 0,
         staminaRestored: 0,
-        curedInjuryIds: [],
+        curedInjuryIds: resolvedInjuryIds,
         woundsTreated: done,
         totalWounds: total,
       };

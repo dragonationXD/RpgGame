@@ -408,55 +408,55 @@ class GameStateClass {
 
   applyDoctorResult(result: DoctorMinigameResult): void {
     this.inDoctorMinigame = false;
-    if (result.aborted) {
-      // Persist any limb infections caused before aborting surgery
-      for (const inf of result.persistedInfections) {
-        const existing = inf.injuryId
-          ? this.injuries.find((i) => i.id === inf.injuryId)
-          : undefined;
-        if (existing) {
-          existing.type = 'limb_infection';
-        } else if (
-          !this.injuries.some(
-            (i) => i.type === 'limb_infection' && i.bodyZoneKey === inf.zoneKey,
-          )
-        ) {
-          this.injuries.push(this.createInjury('limb_infection', 1, inf.zoneKey));
-        }
-      }
-      EventBus.emit('state:changed');
-      return;
-    }
 
+    // Always restore completion HP/stamina only when surgery finished normally
     if (!result.aborted) {
       this.hp = Math.min(this.maxHp, this.hp + result.hpRestored);
       this.stamina = Math.min(this.maxStamina, this.stamina + result.staminaRestored);
-
-      // Persist permanent losses
-      for (const eye of result.lostEyes) {
-        if (!this.permanentLosses.lostEyes.includes(eye)) {
-          this.permanentLosses.lostEyes.push(eye);
-        }
-      }
-      this.permanentLosses.lostTeeth += result.lostTeethGained;
-      for (const limb of result.lostLimbs) {
-        if (!this.permanentLosses.lostLimbs.includes(limb)) {
-          this.permanentLosses.lostLimbs.push(limb);
-        }
-      }
-
-      if (result.curedInjuryIds.length > 0) {
-        const curedSet = new Set(result.curedInjuryIds);
-        this.injuries = this.injuries.filter((i) => !curedSet.has(i.id));
-      }
-
-      // Remove any remaining injuries tied to permanently lost eyes or limbs
-      const lostZoneKeys = new Set<string>([
-        ...this.permanentLosses.lostEyes.map((e) => `bodyZone.${e}`),
-        ...this.permanentLosses.lostLimbs.map((l) => `bodyZone.${l}`),
-      ]);
-      this.injuries = this.injuries.filter((i) => !lostZoneKeys.has(i.bodyZoneKey));
     }
+
+    // Always persist permanent losses on exit (even if aborted early)
+    for (const eye of result.lostEyes) {
+      if (!this.permanentLosses.lostEyes.includes(eye)) {
+        this.permanentLosses.lostEyes.push(eye);
+      }
+    }
+    this.permanentLosses.lostTeeth += result.lostTeethGained;
+    for (const limb of result.lostLimbs) {
+      if (!this.permanentLosses.lostLimbs.includes(limb)) {
+        this.permanentLosses.lostLimbs.push(limb);
+      }
+    }
+
+    // Remove injuries already treated or lost during surgery
+    if (result.curedInjuryIds.length > 0) {
+      const curedSet = new Set(result.curedInjuryIds);
+      this.injuries = this.injuries.filter((i) => !curedSet.has(i.id));
+    }
+
+    // Persist any limb infections caused before leaving surgery
+    for (const inf of result.persistedInfections) {
+      const existing = inf.injuryId
+        ? this.injuries.find((i) => i.id === inf.injuryId)
+        : undefined;
+      if (existing) {
+        existing.type = 'limb_infection';
+      } else if (
+        !this.injuries.some(
+          (i) => i.type === 'limb_infection' && i.bodyZoneKey === inf.zoneKey,
+        )
+      ) {
+        this.injuries.push(this.createInjury('limb_infection', 1, inf.zoneKey));
+      }
+    }
+
+    // Remove any remaining injuries tied to permanently lost eyes or limbs
+    const lostZoneKeys = new Set<string>([
+      ...this.permanentLosses.lostEyes.map((e) => `bodyZone.${e}`),
+      ...this.permanentLosses.lostLimbs.map((l) => `bodyZone.${l}`),
+    ]);
+    this.injuries = this.injuries.filter((i) => !lostZoneKeys.has(i.bodyZoneKey));
+
     EventBus.emit('state:changed');
   }
 

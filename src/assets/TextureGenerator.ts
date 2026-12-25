@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { PermanentLosses } from '../core/types';
 
 function makeCanvas(
   scene: Phaser.Scene,
@@ -822,5 +823,143 @@ export const TextureGenerator = {
     drawAllergenPatch('allergen_toxic_spores', 'rgba(157,109,232,0.72)', 'rgba(157,109,232,0.22)');
     drawAllergenPatch('allergen_latex', 'rgba(232,238,245,0.78)', 'rgba(232,238,245,0.22)');
     drawAllergenPatch('allergen_chemical_fumes', 'rgba(103,217,108,0.72)', 'rgba(103,217,108,0.22)');
+  },
+
+  /**
+   * Generates/refreshes the in-world player sprite reflecting any permanent
+   * surgical losses (amputated legs/arms and lost eyes).
+   */
+  refreshPlayerTexture(scene: Phaser.Scene, losses: PermanentLosses): string {
+    const key = 'player_dynamic';
+    let tex = scene.textures.exists(key)
+      ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
+      : scene.textures.createCanvas(key, 48, 48);
+    if (!tex) return 'player';
+
+    const ctx = tex.getContext();
+    ctx.clearRect(0, 0, 48, 48);
+
+    const lostLeftLeg = losses.lostLimbs.includes('left_leg');
+    const lostRightLeg = losses.lostLimbs.includes('right_leg');
+    const lostLeftArm = losses.lostLimbs.includes('left_arm');
+    const lostRightArm = losses.lostLimbs.includes('right_arm');
+    const lostLeftEye = losses.lostEyes.includes('left_eye');
+    const lostRightEye = losses.lostEyes.includes('right_eye');
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(24, 41, 12, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs (draw normal boot or bandaged amputation stump)
+    if (!lostLeftLeg) {
+      ctx.fillStyle = '#252c36';
+      ctx.fillRect(17, 31, 6, 10);
+    } else {
+      ctx.fillStyle = '#252c36';
+      ctx.fillRect(17, 31, 6, 4);
+      ctx.fillStyle = '#eef4f8';
+      ctx.fillRect(16.5, 34, 7, 3);
+    }
+    if (!lostRightLeg) {
+      ctx.fillStyle = '#252c36';
+      ctx.fillRect(25, 31, 6, 10);
+    } else {
+      ctx.fillStyle = '#252c36';
+      ctx.fillRect(25, 31, 6, 4);
+      ctx.fillStyle = '#eef4f8';
+      ctx.fillRect(24.5, 34, 7, 3);
+    }
+
+    // Small field crutch when exactly one leg is missing
+    if (lostLeftLeg !== lostRightLeg) {
+      const cx = lostLeftLeg ? 6 : 40;
+      ctx.fillStyle = '#8b99a8';
+      ctx.fillRect(cx, 20, 2.5, 20);
+      ctx.fillRect(cx - 2, 19, 6.5, 2.5);
+    }
+
+    // Torso / coat
+    ctx.fillStyle = '#34697a';
+    ctx.beginPath();
+    ctx.roundRect(13, 18, 22, 16, 6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Accent strap / vest
+    ctx.fillStyle = '#57d6be';
+    ctx.fillRect(21, 19, 6, 14);
+
+    // Arms (draw normal arm/hand or bandaged shoulder stump)
+    if (!lostLeftArm) {
+      ctx.fillStyle = '#34697a';
+      ctx.beginPath();
+      ctx.roundRect(8, 20, 6, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#f0c5a0';
+      ctx.beginPath();
+      ctx.arc(11, 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#eef4f8';
+      ctx.beginPath();
+      ctx.roundRect(9, 20, 5, 6, 2);
+      ctx.fill();
+    }
+
+    if (!lostRightArm) {
+      ctx.fillStyle = '#34697a';
+      ctx.beginPath();
+      ctx.roundRect(34, 20, 6, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#f0c5a0';
+      ctx.beginPath();
+      ctx.arc(37, 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#eef4f8';
+      ctx.beginPath();
+      ctx.roundRect(34, 20, 5, 6, 2);
+      ctx.fill();
+    }
+
+    // Head
+    ctx.fillStyle = '#f0c5a0';
+    ctx.beginPath();
+    ctx.arc(24, 13, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.stroke();
+
+    // Helmet
+    ctx.fillStyle = '#f2b450';
+    ctx.beginPath();
+    ctx.arc(24, 10, 9, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(14, 9.5, 20, 2.5);
+
+    // Eyes (normal or eyepatch when lost)
+    ctx.fillStyle = '#1b2028';
+    if (!lostLeftEye) {
+      ctx.fillRect(20.5, 13, 2, 2.5);
+    } else {
+      ctx.fillStyle = '#12151c';
+      ctx.fillRect(19, 12.2, 4.2, 3.6);
+      ctx.fillRect(16, 13, 3.5, 1);
+    }
+    ctx.fillStyle = '#1b2028';
+    if (!lostRightEye) {
+      ctx.fillRect(25.5, 13, 2, 2.5);
+    } else {
+      ctx.fillStyle = '#12151c';
+      ctx.fillRect(24.8, 12.2, 4.2, 3.6);
+      ctx.fillRect(28.5, 13, 3.5, 1);
+    }
+
+    tex.refresh();
+    return key;
   },
 };

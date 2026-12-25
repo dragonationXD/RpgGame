@@ -53,5 +53,7 @@ The header warns **`⚠ VITAL=FATAL | LIMB: INFECT→AMPUTATE`** and each clipbo
 | **Limb — 1st Mistake** | **Limb Infection (`limb_infection`)** | Does **not** amputate yet; wound turns infected (`antiseptic` → `bandage` to save it). Infected leg slows speed to 85%. Persists if surgery is aborted. |
 | **Infected Limb — 2nd Mistake** | **Permanent Limb Loss** | Patient survives; amputation bandage drawn on body; **lost arm**: +35% labor stamina cost & +45% clear time; **lost leg**: 68% speed (42% if both lost). |
 
-## Completion Rewards (Zero Mistakes)
+## Completion & Exit Persistence
+- **Exiting surgery (complete OR aborted early)** always saves Alex's physical state: any lost limbs, lost eyes, lost teeth, new limb infections, and already-treated wounds persist immediately in `GameState`.
+- **Dynamic world sprite**: `TextureGenerator.refreshPlayerTexture(...)` redraws Alex's in-world character sprite (`player_dynamic`) to visually display missing legs (bandaged stump + crutch if 1 leg missing), missing arms (bandaged shoulder stump), and missing eyes (eyepatch).
 - Completing all body and face wounds without any error awards **Grade `S`**, restores **100% missing HP** (min 20 if damaged), restores **+60 Stamina**, and cures all treated injuries.

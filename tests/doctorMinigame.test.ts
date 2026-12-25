@@ -167,6 +167,50 @@ describe('DoctorMinigameSystem', () => {
     expect(GameState.getMovementSpeedMultiplier()).toBeCloseTo(0.85, 2);
   });
 
+  it('persists lost leg, eyes, teeth, and treated wounds even when exiting surgery early', () => {
+    GameState.resetNewGame(false);
+    const injLeg: InjuryInstance = {
+      id: 'inj_leg_2',
+      type: 'limb_infection',
+      severity: 1,
+      bodyZoneKey: 'bodyZone.left_leg',
+      region: 'body',
+    };
+    const injOther: InjuryInstance = {
+      id: 'inj_eye_2',
+      type: 'conjunctivitis',
+      severity: 1,
+      bodyZoneKey: 'bodyZone.right_eye',
+      region: 'face',
+    };
+    const injCavity: InjuryInstance = {
+      id: 'inj_cav_2',
+      type: 'cavity',
+      severity: 1,
+      bodyZoneKey: 'bodyZone.mouth',
+      region: 'face',
+    };
+    GameState.injuries = [injLeg, injOther, injCavity];
+
+    const sys = new DoctorMinigameSystem(GameState.injuries, 80, 100);
+    // Lose leg (already infected) and heal eye, leave cavity untreated, then abort!
+    expect(sys.registerWoundMistake('wound_1', 'eyedrops', 'antiseptic').consequence).toBe('lose_limb');
+    expect(sys.advanceStepProgress('wound_2', 'eyedrops', 1).status).toBe('wound_complete');
+
+    const abortedRes = sys.buildResult(true);
+    expect(abortedRes.aborted).toBe(true);
+    expect(abortedRes.lostLimbs).toEqual(['left_leg']);
+    expect(abortedRes.curedInjuryIds).toContain('inj_eye_2');
+    expect(abortedRes.curedInjuryIds).not.toContain('inj_cav_2');
+
+    GameState.applyDoctorResult(abortedRes);
+    expect(GameState.permanentLosses.lostLimbs).toEqual(['left_leg']);
+    expect(GameState.getMovementSpeedMultiplier()).toBeCloseTo(0.68, 2);
+    expect(GameState.injuries.some((i) => i.id === 'inj_leg_2')).toBe(false);
+    expect(GameState.injuries.some((i) => i.id === 'inj_eye_2')).toBe(false);
+    expect(GameState.injuries.some((i) => i.id === 'inj_cav_2')).toBe(true);
+  });
+
   it('kills the patient immediately on a vital surgical mistake', () => {
     const sys = new DoctorMinigameSystem(
       [{ id: 'v1', type: 'laceration', severity: 1, bodyZoneKey: 'bodyZone.chest', region: 'body' }],

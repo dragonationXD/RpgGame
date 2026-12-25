@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { TextureGenerator } from '../assets/TextureGenerator';
 import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
@@ -411,8 +412,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildPlayer(): void {
+    const texKey = TextureGenerator.refreshPlayerTexture(this, GameState.permanentLosses);
     this.player = this.physics.add
-      .sprite(GameState.playerX, GameState.playerY, 'player')
+      .sprite(GameState.playerX, GameState.playerY, texKey)
       .setDepth(6);
     this.player.setCollideWorldBounds(true);
     const body = this.player.body as Phaser.Physics.Arcade.Body;
@@ -537,41 +539,49 @@ export class WorldScene extends Phaser.Scene {
           return;
         }
         GameState.applyDoctorResult(result);
+        const texKey = TextureGenerator.refreshPlayerTexture(this, GameState.permanentLosses);
+        this.player.setTexture(texKey);
         this.modalBlocked = false;
         this.scene.resume('WorldScene');
+        const lossLabels: string[] = [
+          ...result.lostEyes.map((e) => t(`loss.${e}`)),
+          ...result.lostLimbs.map((l) => t(`loss.${l}`)),
+        ];
+        if (result.lostTeethGained > 0) {
+          lossLabels.push(t('loss.teethCount', { count: result.lostTeethGained }));
+        }
         if (result.aborted) {
-          EventBus.emit('toast:show', { message: t('toast.healedAborted'), kind: 'warn' });
-        } else if (result.failed) {
-          EventBus.emit('toast:show', { message: t('toast.healedFailed'), kind: 'error' });
-        } else {
-          const lossLabels: string[] = [
-            ...result.lostEyes.map((e) => t(`loss.${e}`)),
-            ...result.lostLimbs.map((l) => t(`loss.${l}`)),
-          ];
-          if (result.lostTeethGained > 0) {
-            lossLabels.push(t('loss.teethCount', { count: result.lostTeethGained }));
-          }
           if (lossLabels.length > 0) {
             EventBus.emit('toast:show', {
-              message: t('toast.healedWithLosses', {
-                grade: result.grade,
-                hp: result.hpRestored,
-                losses: lossLabels.join(', '),
-              }),
+              message: t('toast.abortedWithLosses', { losses: lossLabels.join(', ') }),
               kind: 'error',
               durationMs: 5000,
             });
           } else {
-            EventBus.emit('toast:show', {
-              message: t('toast.healedComplete', {
-                grade: result.grade,
-                hp: result.hpRestored,
-                cured: result.curedInjuryIds.length,
-              }),
-              kind: 'success',
-              durationMs: 4200,
-            });
+            EventBus.emit('toast:show', { message: t('toast.healedAborted'), kind: 'warn' });
           }
+        } else if (result.failed) {
+          EventBus.emit('toast:show', { message: t('toast.healedFailed'), kind: 'error' });
+        } else if (lossLabels.length > 0) {
+          EventBus.emit('toast:show', {
+            message: t('toast.healedWithLosses', {
+              grade: result.grade,
+              hp: result.hpRestored,
+              losses: lossLabels.join(', '),
+            }),
+            kind: 'error',
+            durationMs: 5000,
+          });
+        } else {
+          EventBus.emit('toast:show', {
+            message: t('toast.healedComplete', {
+              grade: result.grade,
+              hp: result.hpRestored,
+              cured: result.curedInjuryIds.length,
+            }),
+            kind: 'success',
+            durationMs: 4200,
+          });
         }
       }),
     );
