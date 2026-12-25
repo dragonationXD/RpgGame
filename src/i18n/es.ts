@@ -532,4 +532,33 @@ export const es: Record<keyof typeof en, string> = {
   'toast.combatWinFatality': '¡FATALITY! Derrotaste a {name} (+{credits} créditos).',
   'toast.combatDefeat': 'Derrotado por {name}. El equipo te evacuó al Campamento Base.',
   'toast.combatRetreat': 'Te retiraste de {name} (-12 HP, -15 Energía).',
+
+  // Mechanic Metal Prosthetics Workshop
+  'npc.mechanic.prostheticsHeader': 'Taller de Extremidades Metálicas',
+  'npc.mechanic.prostheticsIntact':
+    'Todas tus extremidades están intactas. Si pierdes una pierna o brazo en cirugía, vuelve aquí para comprar prótesis metálicas.',
+  'npc.mechanic.prostheticsLostPrompt':
+    'Extremidades faltantes detectadas — compra prótesis metálicas para recuperar movilidad y fuerza:',
+  'npc.mechanic.installedLabel': 'Extremidades Metálicas Instaladas',
+  'npc.mechanic.installBtn': 'Comprar e Instalar',
+
+  'prosthetic.dual_legs.name': 'Par de Piernas Metálicas',
+  'prosthetic.dual_legs.desc':
+    'Reemplaza ambas piernas perdidas con descuento. Restaura la movilidad total, +10% de velocidad e inmunidad a heridas en piernas.',
+  'prosthetic.left_leg.name': 'Pierna Izquierda Metálica',
+  'prosthetic.right_leg.name': 'Pierna Derecha Metálica',
+  'prosthetic.left_arm.name': 'Brazo Izquierdo Metálico',
+  'prosthetic.right_arm.name': 'Brazo Derecho Metálico',
+  'prosthetic.left_leg.short': 'P. Izq.',
+  'prosthetic.right_leg.short': 'P. Der.',
+  'prosthetic.left_arm.short': 'B. Izq.',
+  'prosthetic.right_arm.short': 'B. Der.',
+  'prosthetic.leg.desc':
+    'Pierna de acero reforzado. Restaura movilidad perdida, +5% de velocidad e inmune a heridas biológicas.',
+  'prosthetic.arm.desc':
+    'Brazo metálico hidráulico. Elimina la penalización física, -8% tiempo de trabajo, +6% poder en combate e inmune a heridas.',
+
+  'toast.boughtProsthetic': '¡Elena instaló tu {part} (-{price} créditos)!',
+  'toast.boughtDualLegs':
+    '¡Elena instaló ambas Piernas Metálicas (-{price} créditos)! ¡Movilidad restaurada!',
 };

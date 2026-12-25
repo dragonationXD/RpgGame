@@ -168,6 +168,13 @@ export interface UpgradeRecipe {
   materials: Array<{ itemId: string; quantity: number }>;
 }
 
+export interface ProstheticOffer {
+  part: LimbPart;
+  nameKey: string;
+  descKey: string;
+  credits: number;
+}
+
 export interface NpcDefinition {
   id: string;
   name: string;
@@ -343,6 +350,7 @@ export interface GameStateSnapshot {
   toolTier: 1 | 2 | 3;
   injuries: InjuryInstance[];
   permanentLosses: PermanentLosses;
+  prostheticLimbs: LimbPart[];
   conjunctivitisCount: number;
   sugarIntake: number;
   isTotallyBlind: boolean;

@@ -312,6 +312,26 @@ export class DoctorMinigameScene extends Phaser.Scene {
     if (losses.lostLimbs.includes('left_leg')) drawAmputation(601, 548, 64, 118);
     if (losses.lostLimbs.includes('right_leg')) drawAmputation(679, 548, 64, 118);
 
+    // Installed cybernetic metal prosthetics
+    const drawMetalLimb = (x: number, y: number, w: number, h: number) => {
+      bg.fillStyle(0x64748b, 0.96);
+      bg.fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      bg.lineStyle(2.5, 0xcbd5e1, 0.95);
+      bg.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      bg.fillStyle(0xcbd5e1, 0.45);
+      bg.fillRoundedRect(x - w / 4, y - h / 2 + 8, w / 2 - 4, h - 16, 6);
+      // Glowing hydraulic joint ring
+      bg.fillStyle(0x57d6be, 0.95);
+      bg.fillCircle(x, y, 8);
+      bg.lineStyle(2, 0x0f172a, 0.85);
+      bg.strokeCircle(x, y, 8);
+    };
+    const prosthetics = GameState.prostheticLimbs;
+    if (prosthetics.includes('left_arm')) drawMetalLimb(526, 405, 50, 146);
+    if (prosthetics.includes('right_arm')) drawMetalLimb(754, 405, 50, 146);
+    if (prosthetics.includes('left_leg')) drawMetalLimb(601, 548, 60, 114);
+    if (prosthetics.includes('right_leg')) drawMetalLimb(679, 548, 60, 114);
+
     // Face overlays for lost eyes and missing teeth
     const fg = this.faceLossGraphics;
     fg.clear();

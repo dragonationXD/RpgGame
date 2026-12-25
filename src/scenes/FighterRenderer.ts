@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { CombatFighterDef, PermanentLosses } from '../core/types';
+import type { CombatFighterDef, LimbPart, PermanentLosses } from '../core/types';
 import { ARENA_FLOOR_Y, type FighterState } from '../systems/CombatSystem';
 
 function hexToNum(hex: string): number {
@@ -53,6 +53,7 @@ export function drawFighter(
   def: CombatFighterDef,
   timeMs: number,
   permanentLosses?: PermanentLosses,
+  prostheticLimbs: LimbPart[] = [],
 ): void {
   const f = fighter.facing;
   const cx = fighter.x;
@@ -80,6 +81,12 @@ export function drawFighter(
       permanentLosses?.lostEyes.includes('left_eye') ||
         permanentLosses?.lostEyes.includes('right_eye'),
     );
+  const metalLeftLeg = def.id === 'alex' && prostheticLimbs.includes('left_leg');
+  const metalRightLeg = def.id === 'alex' && prostheticLimbs.includes('right_leg');
+  const metalLeftArm = def.id === 'alex' && prostheticLimbs.includes('left_arm');
+  const metalRightArm = def.id === 'alex' && prostheticLimbs.includes('right_arm');
+  const steelColor = flashWhite ? 0xffffff : 0x94a3b8;
+  const steelJoint = 0x57d6be;
 
   // Dynamic floor shadow shrinking with jump height
   const heightAboveFloor = Math.max(0, ARENA_FLOOR_Y - cy);
@@ -384,6 +391,13 @@ export function drawFighter(
   if (lostLeftLeg) {
     drawLimb(g, hipX - f * 6, cy + hipY, hipX + bKneeX * 0.5, cy + hipY + 18, 15, secondary);
     drawStump(g, hipX + bKneeX * 0.5, cy + hipY + 18, 7);
+  } else if (metalLeftLeg) {
+    drawLimb(g, hipX - f * 6, cy + hipY, cx + bKneeX, cy + bKneeY, 15, steelColor);
+    drawLimb(g, cx + bKneeX, cy + bKneeY, cx + bFootX, cy + bFootY, 13, steelColor);
+    g.fillStyle(steelJoint, 1);
+    g.fillCircle(cx + bKneeX, cy + bKneeY, 6);
+    g.fillStyle(0xcbd5e1, 1);
+    g.fillRoundedRect(cx + bFootX - 8, cy + bFootY - 4, 22, 10, 4);
   } else {
     drawLimb(g, hipX - f * 6, cy + hipY, cx + bKneeX, cy + bKneeY, 15, secondary);
     drawLimb(g, cx + bKneeX, cy + bKneeY, cx + bFootX, cy + bFootY, 13, secondary);
@@ -396,6 +410,13 @@ export function drawFighter(
   if (lostLeftArm) {
     drawLimb(g, shoulderX - f * 8, shoulderY + 6, shoulderX - f * 18, shoulderY + 16, 12, secondary);
     drawStump(g, shoulderX - f * 18, shoulderY + 16, 6);
+  } else if (metalLeftArm) {
+    drawLimb(g, shoulderX - f * 6, shoulderY + 8, cx + bElbowX, cy + bElbowY, 12, steelColor);
+    drawLimb(g, cx + bElbowX, cy + bElbowY, cx + bHandX, cy + bHandY, 11, steelColor);
+    g.fillStyle(steelJoint, 1);
+    g.fillCircle(cx + bElbowX, cy + bElbowY, 5);
+    g.fillStyle(0xcbd5e1, 1);
+    g.fillCircle(cx + bHandX, cy + bHandY, 7);
   } else {
     drawLimb(g, shoulderX - f * 6, shoulderY + 8, cx + bElbowX, cy + bElbowY, 12, skin);
     drawLimb(g, cx + bElbowX, cy + bElbowY, cx + bHandX, cy + bHandY, 11, primary);
@@ -495,6 +516,13 @@ export function drawFighter(
   if (lostRightLeg) {
     drawLimb(g, hipX + f * 6, cy + hipY, hipX + fKneeX * 0.5, cy + hipY + 18, 16, secondary);
     drawStump(g, hipX + fKneeX * 0.5, cy + hipY + 18, 7);
+  } else if (metalRightLeg) {
+    drawLimb(g, hipX + f * 6, cy + hipY, cx + fKneeX, cy + fKneeY, 16, steelColor);
+    drawLimb(g, cx + fKneeX, cy + fKneeY, cx + fFootX, cy + fFootY, 14, steelColor);
+    g.fillStyle(steelJoint, 1);
+    g.fillCircle(cx + fKneeX, cy + fKneeY, 6.5);
+    g.fillStyle(0xcbd5e1, 1);
+    g.fillRoundedRect(cx + fFootX - 8, cy + fFootY - 4, 24, 11, 4);
   } else {
     drawLimb(g, hipX + f * 6, cy + hipY, cx + fKneeX, cy + fKneeY, 16, secondary);
     drawLimb(g, cx + fKneeX, cy + fKneeY, cx + fFootX, cy + fFootY, 14, secondary);
@@ -506,6 +534,13 @@ export function drawFighter(
   if (lostRightArm) {
     drawLimb(g, shoulderX + f * 8, shoulderY + 6, shoulderX + f * 18, shoulderY + 16, 13, secondary);
     drawStump(g, shoulderX + f * 18, shoulderY + 16, 6);
+  } else if (metalRightArm) {
+    drawLimb(g, shoulderX + f * 6, shoulderY + 8, cx + fElbowX, cy + fElbowY, 13, steelColor);
+    drawLimb(g, cx + fElbowX, cy + fElbowY, cx + fHandX, cy + fHandY, 12, steelColor);
+    g.fillStyle(steelJoint, 1);
+    g.fillCircle(cx + fElbowX, cy + fElbowY, 5.5);
+    g.fillStyle(0xcbd5e1, 1);
+    g.fillCircle(cx + fHandX, cy + fHandY, 8);
   } else {
     drawLimb(g, shoulderX + f * 6, shoulderY + 8, cx + fElbowX, cy + fElbowY, 13, skin);
     drawLimb(g, cx + fElbowX, cy + fElbowY, cx + fHandX, cy + fHandY, 12, primary);

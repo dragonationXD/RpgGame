@@ -57,18 +57,25 @@ export class PartySystem {
     return Math.max(0.65, 1 - (this.toolTier - 1) * 0.12);
   }
 
-  /** Each lost arm increases physical labor stamina cost by +35%. */
-  getArmStaminaPenaltyMultiplier(lostLimbs: LimbPart[] = []): number {
+  /** Each lost arm increases physical labor stamina cost by +35%; metal arms reduce cost by 8% each. */
+  getArmStaminaPenaltyMultiplier(
+    lostLimbs: LimbPart[] = [],
+    prostheticLimbs: LimbPart[] = [],
+  ): number {
     const lostArms = lostLimbs.filter((l) => l === 'left_arm' || l === 'right_arm').length;
-    return 1 + lostArms * 0.35;
+    const metalArms = prostheticLimbs.filter((l) => l === 'left_arm' || l === 'right_arm').length;
+    return Math.max(0.8, 1 + lostArms * 0.35 - metalArms * 0.08);
   }
 
-  /** Losing legs slows movement speed in the field. */
-  getLegSpeedMultiplier(lostLimbs: LimbPart[] = []): number {
+  /** Losing legs slows movement speed in the field; metal legs restore and boost speed (+5% each). */
+  getLegSpeedMultiplier(
+    lostLimbs: LimbPart[] = [],
+    prostheticLimbs: LimbPart[] = [],
+  ): number {
     const lostLegs = lostLimbs.filter((l) => l === 'left_leg' || l === 'right_leg').length;
-    if (lostLegs >= 2) return 0.42;
-    if (lostLegs === 1) return 0.68;
-    return 1;
+    const metalLegs = prostheticLimbs.filter((l) => l === 'left_leg' || l === 'right_leg').length;
+    const base = lostLegs >= 2 ? 0.42 : lostLegs === 1 ? 0.68 : 1;
+    return base + metalLegs * 0.05;
   }
 
   /** Combines tool quality and equipped protective gear (e.g. Work Gloves). */

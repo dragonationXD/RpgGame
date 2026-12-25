@@ -143,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
   private lastHazardHitTime = 0;
   private lastAllergyHitTime = 0;
   private stateEmitTimer = 0;
+  private lastAppearanceKey = '';
   private unsubs: Array<() => void> = [];
 
   constructor() {
@@ -478,8 +479,35 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  private getAppearanceKey(): string {
+    return [
+      ...GameState.permanentLosses.lostEyes,
+      '|',
+      ...GameState.permanentLosses.lostLimbs,
+      '|',
+      ...GameState.prostheticLimbs,
+    ].join(',');
+  }
+
+  private syncPlayerAppearance(): void {
+    const key = this.getAppearanceKey();
+    if (key === this.lastAppearanceKey) return;
+    this.lastAppearanceKey = key;
+    const texKey = TextureGenerator.refreshPlayerTexture(
+      this,
+      GameState.permanentLosses,
+      GameState.prostheticLimbs,
+    );
+    this.player?.setTexture(texKey);
+  }
+
   private buildPlayer(): void {
-    const texKey = TextureGenerator.refreshPlayerTexture(this, GameState.permanentLosses);
+    this.lastAppearanceKey = this.getAppearanceKey();
+    const texKey = TextureGenerator.refreshPlayerTexture(
+      this,
+      GameState.permanentLosses,
+      GameState.prostheticLimbs,
+    );
     this.player = this.physics.add
       .sprite(GameState.playerX, GameState.playerY, texKey)
       .setDepth(6);
@@ -563,6 +591,12 @@ export class WorldScene extends Phaser.Scene {
     );
 
     this.unsubs.push(
+      EventBus.on('state:changed', () => {
+        this.syncPlayerAppearance();
+      }),
+    );
+
+    this.unsubs.push(
       EventBus.on('person:resolved', ({ personId }) => {
         this.refreshPersonVisual(personId);
       }),
@@ -606,8 +640,8 @@ export class WorldScene extends Phaser.Scene {
           return;
         }
         GameState.applyDoctorResult(result);
-        const texKey = TextureGenerator.refreshPlayerTexture(this, GameState.permanentLosses);
-        this.player.setTexture(texKey);
+        this.lastAppearanceKey = '';
+        this.syncPlayerAppearance();
         this.modalBlocked = false;
         this.scene.resume('WorldScene');
         const lossLabels: string[] = [
@@ -1041,6 +1075,7 @@ export class WorldScene extends Phaser.Scene {
           GameState.party,
           GameState.equipped,
           GameState.permanentLosses.lostLimbs,
+          GameState.prostheticLimbs,
         );
         const name = t(bestF.item.def.nameKey);
         const text =
@@ -1148,6 +1183,7 @@ export class WorldScene extends Phaser.Scene {
       GameState.party,
       GameState.equipped,
       GameState.permanentLosses.lostLimbs,
+      GameState.prostheticLimbs,
     );
     if (!preview.canClear) {
       SoundManager.medicalError();
@@ -1194,6 +1230,7 @@ export class WorldScene extends Phaser.Scene {
       GameState.equipped,
       Math.random,
       GameState.permanentLosses.lostLimbs,
+      GameState.prostheticLimbs,
     );
     if (!result.cleared) return;
 

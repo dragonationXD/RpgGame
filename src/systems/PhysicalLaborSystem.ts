@@ -30,13 +30,14 @@ export class PhysicalLaborSystem {
     party: PartySystem,
     equipped: Partial<Record<EquipSlot, string>>,
     lostLimbs: LimbPart[] = [],
+    prostheticLimbs: LimbPart[] = [],
   ): LaborPreview {
     const staminaCost = Math.max(
       6,
       Math.round(
         obstacle.baseStaminaCost *
           party.getStaminaCostMultiplier() *
-          party.getArmStaminaPenaltyMultiplier(lostLimbs),
+          party.getArmStaminaPenaltyMultiplier(lostLimbs, prostheticLimbs),
       ),
     );
     const injuryChance = Math.min(
@@ -76,8 +77,16 @@ export class PhysicalLaborSystem {
     equipped: Partial<Record<EquipSlot, string>>,
     rng: () => number = Math.random,
     lostLimbs: LimbPart[] = [],
+    prostheticLimbs: LimbPart[] = [],
   ): LaborAttemptResult {
-    const preview = this.previewObstacle(obstacle, currentStamina, party, equipped, lostLimbs);
+    const preview = this.previewObstacle(
+      obstacle,
+      currentStamina,
+      party,
+      equipped,
+      lostLimbs,
+      prostheticLimbs,
+    );
     if (!preview.canClear) {
       return {
         cleared: false,

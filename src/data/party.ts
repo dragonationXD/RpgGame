@@ -1,4 +1,4 @@
-import type { PartyMember, UpgradeRecipe } from '../core/types';
+import type { LimbPart, PartyMember, ProstheticOffer, UpgradeRecipe } from '../core/types';
 
 /**
  * The 5-person expedition squad:
@@ -94,3 +94,36 @@ export const TOOL_UPGRADE_RECIPES: UpgradeRecipe[] = [
     ],
   },
 ];
+
+export const DUAL_LEGS_BUNDLE_PRICE = 75;
+
+export const PROSTHETIC_OFFERS: ProstheticOffer[] = [
+  {
+    part: 'left_leg',
+    nameKey: 'prosthetic.left_leg.name',
+    descKey: 'prosthetic.leg.desc',
+    credits: 45,
+  },
+  {
+    part: 'right_leg',
+    nameKey: 'prosthetic.right_leg.name',
+    descKey: 'prosthetic.leg.desc',
+    credits: 45,
+  },
+  {
+    part: 'left_arm',
+    nameKey: 'prosthetic.left_arm.name',
+    descKey: 'prosthetic.arm.desc',
+    credits: 45,
+  },
+  {
+    part: 'right_arm',
+    nameKey: 'prosthetic.right_arm.name',
+    descKey: 'prosthetic.arm.desc',
+    credits: 45,
+  },
+];
+
+export function getProstheticOffer(part: LimbPart): ProstheticOffer | undefined {
+  return PROSTHETIC_OFFERS.find((o) => o.part === part);
+}

@@ -29,6 +29,9 @@ export class MedicalSheetModal {
     const lossChips: string[] = [
       ...losses.lostEyes.map((e) => `<span class="chip chip-deceased">− ${t(`loss.${e}`)}</span>`),
       ...losses.lostLimbs.map((l) => `<span class="chip chip-injury">− ${t(`loss.${l}`)}</span>`),
+      ...snap.prostheticLimbs.map(
+        (p) => `<span class="chip chip-tool">⚙ ${t(`prosthetic.${p}.name`)}</span>`,
+      ),
     ];
     if (losses.lostTeeth > 0) {
       lossChips.push(

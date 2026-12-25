@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { getItemDef } from '../data/items';
 import { getNpcDef } from '../data/npcs';
+import { DUAL_LEGS_BUNDLE_PRICE, getProstheticOffer } from '../data/party';
 import {
   PLAYER_SPAWN_TILE,
   tileToWorldCenter,
@@ -68,6 +69,7 @@ class GameStateClass {
 
   injuries: InjuryInstance[] = [];
   permanentLosses: PermanentLosses = emptyPermanentLosses();
+  prostheticLimbs: LimbPart[] = [];
   equipped: Partial<Record<EquipSlot, string>> = {};
   clearedObstacleIds = new Set<string>();
   collectedPickupIds = new Set<string>();
@@ -113,6 +115,7 @@ class GameStateClass {
     this.medicalSheetIntroShown = false;
     this.injuryCounter = 1;
     this.permanentLosses = emptyPermanentLosses();
+    this.prostheticLimbs = [];
 
     // Generate the player's medical & allergy sheet for this expedition.
     this.allergy.generateProfile(rng);
@@ -137,7 +140,9 @@ class GameStateClass {
 
   private pickAvailableBodyZone(): string {
     const intactLimbs = BODY_LIMB_ZONES.filter(
-      (z) => !this.permanentLosses.lostLimbs.includes(z.part),
+      (z) =>
+        !this.permanentLosses.lostLimbs.includes(z.part) &&
+        !this.prostheticLimbs.includes(z.part),
     );
     const pool = [
       ...intactLimbs.map((z) => z.zoneKey),
@@ -258,7 +263,10 @@ class GameStateClass {
   }
 
   getMovementSpeedMultiplier(): number {
-    let mult = this.party.getLegSpeedMultiplier(this.permanentLosses.lostLimbs);
+    let mult = this.party.getLegSpeedMultiplier(
+      this.permanentLosses.lostLimbs,
+      this.prostheticLimbs,
+    );
     const hasInfectedLeg = this.injuries.some(
       (i) =>
         i.type === 'limb_infection' &&
@@ -274,7 +282,10 @@ class GameStateClass {
     const lostArms = this.permanentLosses.lostLimbs.filter(
       (l) => l === 'left_arm' || l === 'right_arm',
     ).length;
-    return 1 + lostArms * 0.45;
+    const metalArms = this.prostheticLimbs.filter(
+      (l) => l === 'left_arm' || l === 'right_arm',
+    ).length;
+    return Math.max(0.75, 1 + lostArms * 0.45 - metalArms * 0.08);
   }
 
   damagePlayer(amount: number, injuryType?: InjuryType): { emergencyExtract: boolean; injury: InjuryInstance | null } {
@@ -411,6 +422,36 @@ class GameStateClass {
     return true;
   }
 
+  buyProstheticLimb(part: LimbPart): boolean {
+    const offer = getProstheticOffer(part);
+    if (!offer) return false;
+    if (!this.permanentLosses.lostLimbs.includes(part)) return false;
+    if (this.prostheticLimbs.includes(part)) return false;
+    if (this.credits < offer.credits) return false;
+
+    this.credits -= offer.credits;
+    this.permanentLosses.lostLimbs = this.permanentLosses.lostLimbs.filter((l) => l !== part);
+    this.prostheticLimbs.push(part);
+    EventBus.emit('state:changed');
+    return true;
+  }
+
+  buyDualMetalLegs(): boolean {
+    const hasLeft = this.permanentLosses.lostLimbs.includes('left_leg');
+    const hasRight = this.permanentLosses.lostLimbs.includes('right_leg');
+    if (!hasLeft || !hasRight) return false;
+    if (this.credits < DUAL_LEGS_BUNDLE_PRICE) return false;
+
+    this.credits -= DUAL_LEGS_BUNDLE_PRICE;
+    this.permanentLosses.lostLimbs = this.permanentLosses.lostLimbs.filter(
+      (l) => l !== 'left_leg' && l !== 'right_leg',
+    );
+    if (!this.prostheticLimbs.includes('left_leg')) this.prostheticLimbs.push('left_leg');
+    if (!this.prostheticLimbs.includes('right_leg')) this.prostheticLimbs.push('right_leg');
+    EventBus.emit('state:changed');
+    return true;
+  }
+
   applyDoctorResult(result: DoctorMinigameResult): void {
     this.inDoctorMinigame = false;
 
@@ -541,6 +582,7 @@ class GameStateClass {
         lostTeeth: this.permanentLosses.lostTeeth,
         lostLimbs: [...this.permanentLosses.lostLimbs],
       },
+      prostheticLimbs: [...this.prostheticLimbs],
       conjunctivitisCount: this.getConjunctivitisCount(),
       sugarIntake: this.sugarIntake,
       isTotallyBlind: this.isTotallyBlind(),

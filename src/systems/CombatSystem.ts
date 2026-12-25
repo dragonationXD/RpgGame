@@ -9,6 +9,7 @@ import type {
   EnemyFighterId,
   FighterId,
   InjuryType,
+  LimbPart,
   PermanentLosses,
 } from '../core/types';
 import { getFighterDef, getWorldEnemyDef } from '../data/enemies';
@@ -472,6 +473,7 @@ export interface CombatSystemOptions {
   mode?: CombatMode;
   toolTier?: 1 | 2 | 3;
   permanentLosses?: PermanentLosses;
+  prostheticLimbs?: LimbPart[];
   rng?: () => number;
 }
 
@@ -519,9 +521,15 @@ export class CombatSystem {
     const lostArms = losses
       ? losses.lostLimbs.filter((l) => l === 'left_arm' || l === 'right_arm').length
       : 0;
+    const metalLegs = (options.prostheticLimbs ?? []).filter(
+      (l) => l === 'left_leg' || l === 'right_leg',
+    ).length;
+    const metalArms = (options.prostheticLimbs ?? []).filter(
+      (l) => l === 'left_arm' || l === 'right_arm',
+    ).length;
 
-    const toolPower = toolTier === 3 ? 1.24 : toolTier === 2 ? 1.12 : 1.0;
-    const legSpeed = Math.max(0.72, 1 - lostLegs * 0.14);
+    const toolPower = (toolTier === 3 ? 1.24 : toolTier === 2 ? 1.12 : 1.0) + metalArms * 0.06;
+    const legSpeed = Math.max(0.72, 1 - lostLegs * 0.14 + metalLegs * 0.04);
     const armReach = Math.max(0.86, 1 - lostArms * 0.07);
 
     this.player = this.createFighterState(this.playerDef, 'player', 390, 1, toolPower, legSpeed, armReach);

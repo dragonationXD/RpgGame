@@ -187,6 +187,7 @@ export class CombatScene extends Phaser.Scene {
       mode: this.mode,
       toolTier: this.mode === 'rpg' ? GameState.party.getToolTier() : 1,
       permanentLosses: this.mode === 'rpg' ? GameState.permanentLosses : undefined,
+      prostheticLimbs: this.mode === 'rpg' ? GameState.prostheticLimbs : [],
     });
 
     this.drawArenaBackdrop();
@@ -993,6 +994,7 @@ export class CombatScene extends Phaser.Scene {
       sys.playerDef,
       sys.matchTimeMs,
       this.mode === 'rpg' ? GameState.permanentLosses : undefined,
+      this.mode === 'rpg' ? GameState.prostheticLimbs : [],
     );
     drawFighter(fg, sys.enemy, sys.enemyDef, sys.matchTimeMs);
 

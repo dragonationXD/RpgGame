@@ -1,11 +1,15 @@
 import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
-import type { NpcDefinition } from '../core/types';
+import type { LimbPart, NpcDefinition } from '../core/types';
 import { getAllergenDef } from '../data/allergies';
 import { getItemDef } from '../data/items';
 import { getNpcDef } from '../data/npcs';
-import { TOOL_NAME_KEYS } from '../data/party';
+import {
+  DUAL_LEGS_BUNDLE_PRICE,
+  getProstheticOffer,
+  TOOL_NAME_KEYS,
+} from '../data/party';
 import { t } from '../i18n/I18nManager';
 
 export class DialogueModal {
@@ -75,41 +79,119 @@ export class DialogueModal {
     const tier = GameState.party.getToolTier();
     const check = GameState.party.canUpgradeTool(GameState.credits, GameState.inventory);
 
+    let toolHtml = '';
     if (!check.recipe) {
-      return `
+      toolHtml = `
         <div class="summary-banner">
           <div>${t('npc.mechanic.currentTool', { tool: t(TOOL_NAME_KEYS[tier]), tier })}</div>
           <div style="margin-top:6px;color:#a4f0be">${t('npc.mechanic.maxTier')}</div>
         </div>
       `;
+    } else {
+      const reqLines = check.recipe.materials
+        .map((m) => {
+          const def = getItemDef(m.itemId);
+          const have = GameState.inventory.getCount(m.itemId);
+          const ok = have >= m.quantity;
+          return `<span class="chip ${ok ? 'chip-alive' : 'chip-injury'}">${def ? t(def.nameKey) : m.itemId}: ${have}/${m.quantity}</span>`;
+        })
+        .join('');
+
+      toolHtml = `
+        <div class="summary-banner">
+          <strong>${t('npc.mechanic.currentTool', { tool: t(TOOL_NAME_KEYS[tier]), tier })}</strong>
+        </div>
+        <div class="card">
+          <div class="card-title-row">
+            <span class="card-title">${t(check.recipe.nameKey)}</span>
+            <span class="price-tag">${t('ui.credits', { amount: check.recipe.credits })}</span>
+          </div>
+          <div class="card-desc">${t(check.recipe.descKey)}</div>
+          <div class="injury-chips">${reqLines}</div>
+          <div class="card-actions">
+            <button class="btn btn-amber" data-upgrade-tool ${check.ok ? '' : 'disabled'}>
+              ${t('npc.mechanic.upgradeBtn')}
+            </button>
+          </div>
+        </div>
+      `;
     }
 
-    const reqLines = check.recipe.materials
-      .map((m) => {
-        const def = getItemDef(m.itemId);
-        const have = GameState.inventory.getCount(m.itemId);
-        const ok = have >= m.quantity;
-        return `<span class="chip ${ok ? 'chip-alive' : 'chip-injury'}">${def ? t(def.nameKey) : m.itemId}: ${have}/${m.quantity}</span>`;
-      })
-      .join('');
+    const lostLimbs = GameState.permanentLosses.lostLimbs;
+    const prosthetics = GameState.prostheticLimbs;
+    const installedHtml =
+      prosthetics.length > 0
+        ? `
+          <div style="margin-bottom:8px">
+            <div style="font-size:11px;color:#a9c2d1;margin-bottom:4px"><strong>${t('npc.mechanic.installedLabel')}:</strong></div>
+            <div class="injury-chips">${prosthetics
+              .map((p) => `<span class="chip chip-tool">⚙ ${t(`prosthetic.${p}.name`)}</span>`)
+              .join('')}</div>
+          </div>
+        `
+        : '';
+
+    let prostheticsBody = '';
+    if (lostLimbs.length === 0) {
+      prostheticsBody = `
+        <div class="card">
+          <div class="card-desc">${t('npc.mechanic.prostheticsIntact')}</div>
+        </div>
+      `;
+    } else {
+      const bothLegsLost =
+        lostLimbs.includes('left_leg') && lostLimbs.includes('right_leg');
+      const bundleHtml = bothLegsLost
+        ? `
+          <div class="card" style="border-left:4px solid #57d6be">
+            <div class="card-title-row">
+              <span class="card-title">⚙ ${t('prosthetic.dual_legs.name')}</span>
+              <span class="price-tag">${t('ui.credits', { amount: DUAL_LEGS_BUNDLE_PRICE })}</span>
+            </div>
+            <div class="card-desc">${t('prosthetic.dual_legs.desc')}</div>
+            <div class="card-actions">
+              <button class="btn btn-primary" data-buy-dual-legs ${GameState.credits >= DUAL_LEGS_BUNDLE_PRICE ? '' : 'disabled'}>
+                ${t('npc.mechanic.installBtn')}
+              </button>
+            </div>
+          </div>
+        `
+        : '';
+
+      const individualHtml = lostLimbs
+        .map((part) => {
+          const offer = getProstheticOffer(part);
+          if (!offer) return '';
+          const canBuy = GameState.credits >= offer.credits;
+          return `
+            <div class="card">
+              <div class="card-title-row">
+                <span class="card-title">⚙ ${t(offer.nameKey)}</span>
+                <span class="price-tag">${t('ui.credits', { amount: offer.credits })}</span>
+              </div>
+              <div class="card-desc">${t(offer.descKey)}</div>
+              <div class="card-actions">
+                <button class="btn btn-amber" data-buy-prosthetic="${part}" ${canBuy ? '' : 'disabled'}>
+                  ${t('npc.mechanic.installBtn')}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      prostheticsBody = `
+        <div class="summary-banner" style="margin-bottom:8px">${t('npc.mechanic.prostheticsLostPrompt')}</div>
+        ${bundleHtml}
+        ${individualHtml}
+      `;
+    }
 
     return `
-      <div class="summary-banner">
-        <strong>${t('npc.mechanic.currentTool', { tool: t(TOOL_NAME_KEYS[tier]), tier })}</strong>
-      </div>
-      <div class="card">
-        <div class="card-title-row">
-          <span class="card-title">${t(check.recipe.nameKey)}</span>
-          <span class="price-tag">${t('ui.credits', { amount: check.recipe.credits })}</span>
-        </div>
-        <div class="card-desc">${t(check.recipe.descKey)}</div>
-        <div class="injury-chips">${reqLines}</div>
-        <div class="card-actions">
-          <button class="btn btn-amber" data-upgrade-tool ${check.ok ? '' : 'disabled'}>
-            ${t('npc.mechanic.upgradeBtn')}
-          </button>
-        </div>
-      </div>
+      ${toolHtml}
+      <div class="section-label" style="margin-top:16px">⚙ ${t('npc.mechanic.prostheticsHeader')}</div>
+      ${installedHtml}
+      ${prostheticsBody}
     `;
   }
 
@@ -253,6 +335,43 @@ export class DialogueModal {
         SoundManager.medicalError();
         EventBus.emit('toast:show', { message: t('toast.notEnoughMaterials'), kind: 'warn' });
       }
+    });
+
+    container.querySelector('[data-buy-dual-legs]')?.addEventListener('click', () => {
+      if (GameState.buyDualMetalLegs()) {
+        SoundManager.rescue();
+        EventBus.emit('toast:show', {
+          message: t('toast.boughtDualLegs', { price: DUAL_LEGS_BUNDLE_PRICE }),
+          kind: 'success',
+          durationMs: 4200,
+        });
+        this.renderNpc(container, npc.id);
+      } else {
+        SoundManager.medicalError();
+        EventBus.emit('toast:show', { message: t('toast.notEnoughCredits'), kind: 'warn' });
+      }
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-buy-prosthetic]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const part = btn.dataset.buyProsthetic as LimbPart;
+        const offer = getProstheticOffer(part);
+        if (offer && GameState.buyProstheticLimb(part)) {
+          SoundManager.trade();
+          EventBus.emit('toast:show', {
+            message: t('toast.boughtProsthetic', {
+              part: t(offer.nameKey),
+              price: offer.credits,
+            }),
+            kind: 'success',
+            durationMs: 4000,
+          });
+          this.renderNpc(container, npc.id);
+        } else {
+          SoundManager.medicalError();
+          EventBus.emit('toast:show', { message: t('toast.notEnoughCredits'), kind: 'warn' });
+        }
+      });
     });
 
     container.querySelector('[data-reveal-leads]')?.addEventListener('click', () => {

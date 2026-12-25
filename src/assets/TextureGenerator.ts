@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { PermanentLosses } from '../core/types';
+import type { LimbPart, PermanentLosses } from '../core/types';
 
 function makeCanvas(
   scene: Phaser.Scene,
@@ -863,9 +863,13 @@ export const TextureGenerator = {
 
   /**
    * Generates/refreshes the in-world player sprite reflecting any permanent
-   * surgical losses (amputated legs/arms and lost eyes).
+   * surgical losses (amputated legs/arms, lost eyes) and installed metal prosthetics.
    */
-  refreshPlayerTexture(scene: Phaser.Scene, losses: PermanentLosses): string {
+  refreshPlayerTexture(
+    scene: Phaser.Scene,
+    losses: PermanentLosses,
+    prostheticLimbs: LimbPart[] = [],
+  ): string {
     const key = 'player_dynamic';
     let tex = scene.textures.exists(key)
       ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
@@ -879,6 +883,10 @@ export const TextureGenerator = {
     const lostRightLeg = losses.lostLimbs.includes('right_leg');
     const lostLeftArm = losses.lostLimbs.includes('left_arm');
     const lostRightArm = losses.lostLimbs.includes('right_arm');
+    const metalLeftLeg = prostheticLimbs.includes('left_leg');
+    const metalRightLeg = prostheticLimbs.includes('right_leg');
+    const metalLeftArm = prostheticLimbs.includes('left_arm');
+    const metalRightArm = prostheticLimbs.includes('right_arm');
     const lostLeftEye = losses.lostEyes.includes('left_eye');
     const lostRightEye = losses.lostEyes.includes('right_eye');
 
@@ -888,8 +896,15 @@ export const TextureGenerator = {
     ctx.ellipse(24, 41, 12, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Legs (draw normal boot or bandaged amputation stump)
-    if (!lostLeftLeg) {
+    // Legs (normal boot, steel prosthetic, or bandaged amputation stump)
+    if (metalLeftLeg) {
+      ctx.fillStyle = '#9aa8b8';
+      ctx.fillRect(17, 31, 6, 10);
+      ctx.fillStyle = '#dce6f0';
+      ctx.fillRect(18, 31, 2, 10);
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(16.5, 34.5, 7, 2);
+    } else if (!lostLeftLeg) {
       ctx.fillStyle = '#252c36';
       ctx.fillRect(17, 31, 6, 10);
     } else {
@@ -898,7 +913,14 @@ export const TextureGenerator = {
       ctx.fillStyle = '#eef4f8';
       ctx.fillRect(16.5, 34, 7, 3);
     }
-    if (!lostRightLeg) {
+    if (metalRightLeg) {
+      ctx.fillStyle = '#9aa8b8';
+      ctx.fillRect(25, 31, 6, 10);
+      ctx.fillStyle = '#dce6f0';
+      ctx.fillRect(26, 31, 2, 10);
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(24.5, 34.5, 7, 2);
+    } else if (!lostRightLeg) {
       ctx.fillStyle = '#252c36';
       ctx.fillRect(25, 31, 6, 10);
     } else {
@@ -929,8 +951,19 @@ export const TextureGenerator = {
     ctx.fillStyle = '#57d6be';
     ctx.fillRect(21, 19, 6, 14);
 
-    // Arms (draw normal arm/hand or bandaged shoulder stump)
-    if (!lostLeftArm) {
+    // Arms (normal arm/hand, metallic arm, or bandaged shoulder stump)
+    if (metalLeftArm) {
+      ctx.fillStyle = '#9aa8b8';
+      ctx.beginPath();
+      ctx.roundRect(8, 20, 6, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(8, 24.5, 6, 2);
+      ctx.fillStyle = '#dce6f0';
+      ctx.beginPath();
+      ctx.arc(11, 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (!lostLeftArm) {
       ctx.fillStyle = '#34697a';
       ctx.beginPath();
       ctx.roundRect(8, 20, 6, 12, 3);
@@ -946,7 +979,18 @@ export const TextureGenerator = {
       ctx.fill();
     }
 
-    if (!lostRightArm) {
+    if (metalRightArm) {
+      ctx.fillStyle = '#9aa8b8';
+      ctx.beginPath();
+      ctx.roundRect(34, 20, 6, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(34, 24.5, 6, 2);
+      ctx.fillStyle = '#dce6f0';
+      ctx.beginPath();
+      ctx.arc(37, 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (!lostRightArm) {
       ctx.fillStyle = '#34697a';
       ctx.beginPath();
       ctx.roundRect(34, 20, 6, 12, 3);

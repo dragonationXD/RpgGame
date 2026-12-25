@@ -530,4 +530,33 @@ export const en = {
   'toast.combatWinFatality': 'FATALITY! Defeated {name} (+{credits} credits).',
   'toast.combatDefeat': 'Defeated by {name}. Squad extracted you to Base Camp.',
   'toast.combatRetreat': 'Retreated from {name} (-12 HP, -15 Stamina).',
+
+  // Mechanic Metal Prosthetics Workshop
+  'npc.mechanic.prostheticsHeader': 'Metal Prosthetics Workshop',
+  'npc.mechanic.prostheticsIntact':
+    'All limbs intact. If you lose a leg or arm in surgery, I can forge and install metal replacements here.',
+  'npc.mechanic.prostheticsLostPrompt':
+    'Missing limbs detected — select a metal replacement to restore mobility and strength:',
+  'npc.mechanic.installedLabel': 'Installed Metal Limbs',
+  'npc.mechanic.installBtn': 'Buy & Install',
+
+  'prosthetic.dual_legs.name': 'Dual Cybernetic Legs Pack',
+  'prosthetic.dual_legs.desc':
+    'Replaces both missing legs at a discount. Restores full mobility plus +10% movement speed and injury immunity on legs.',
+  'prosthetic.left_leg.name': 'Metal Left Leg',
+  'prosthetic.right_leg.name': 'Metal Right Leg',
+  'prosthetic.left_arm.name': 'Metal Left Arm',
+  'prosthetic.right_arm.name': 'Metal Right Arm',
+  'prosthetic.left_leg.short': 'L. Leg',
+  'prosthetic.right_leg.short': 'R. Leg',
+  'prosthetic.left_arm.short': 'L. Arm',
+  'prosthetic.right_arm.short': 'R. Arm',
+  'prosthetic.leg.desc':
+    'Reinforced titanium-steel leg. Restores lost mobility, +5% speed, and immune to biological leg injuries.',
+  'prosthetic.arm.desc':
+    'Hydraulic metal arm. Removes lost-arm labor penalty, -8% labor time, +6% combat power, and immune to arm injuries.',
+
+  'toast.boughtProsthetic': 'Elena installed your {part} (-{price} credits)!',
+  'toast.boughtDualLegs':
+    'Elena installed both Metal Legs (-{price} credits)! Full mobility restored!',
 } as const;

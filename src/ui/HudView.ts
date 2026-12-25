@@ -51,11 +51,15 @@ export class HudView {
     if (snap.permanentLosses.lostTeeth > 0) {
       lossParts.push(t('loss.teethCount', { count: snap.permanentLosses.lostTeeth }));
     }
+    const prostheticChips = snap.prostheticLimbs.map(
+      (p) => `<span class="chip chip-tool">⚙ ${t(`prosthetic.${p}.short`)}</span>`,
+    );
+    const lossChips = lossParts.map(
+      (lbl) => `<span class="chip chip-deceased">− ${lbl}</span>`,
+    );
     const lossesHtml =
-      lossParts.length > 0
-        ? `<div class="injury-chips">${lossParts
-            .map((lbl) => `<span class="chip chip-deceased">− ${lbl}</span>`)
-            .join('')}</div>`
+      lossChips.length > 0 || prostheticChips.length > 0
+        ? `<div class="injury-chips">${[...lossChips, ...prostheticChips].join('')}</div>`
         : '';
 
     const langLabel = I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es';
