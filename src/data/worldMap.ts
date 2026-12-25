@@ -240,22 +240,36 @@ export const WORLD_ALLERGEN_PATCHES: AllergenPatchDef[] = [
   { id: 'alg_camp_pollen', allergenId: 'pine_pollen', tileX: 23, tileY: 23 },
   { id: 'alg_camp_latex', allergenId: 'latex', tileX: 35, tileY: 19 },
   { id: 'alg_camp_rust', allergenId: 'rust_dust', tileX: 33, tileY: 27 },
+  { id: 'alg_camp_sawdust', allergenId: 'sawdust_resin', tileX: 25, tileY: 19 },
+  { id: 'alg_camp_mold', allergenId: 'mold_mildew', tileX: 35, tileY: 24 },
 
   // Sunken Highway (NW)
   { id: 'alg_hw_rust', allergenId: 'rust_dust', tileX: 17, tileY: 13 },
   { id: 'alg_hw_fumes', allergenId: 'chemical_fumes', tileX: 9, tileY: 11 },
+  { id: 'alg_hw_mold', allergenId: 'mold_mildew', tileX: 13, tileY: 14 },
+  { id: 'alg_hw_cocoa', allergenId: 'cocoa_allergy', tileX: 17, tileY: 9 },
 
   // Rusted Foundry (NE)
   { id: 'alg_fd_fumes', allergenId: 'chemical_fumes', tileX: 42, tileY: 14 },
   { id: 'alg_fd_rust', allergenId: 'rust_dust', tileX: 50, tileY: 14 },
+  { id: 'alg_fd_nickel', allergenId: 'nickel_alloy', tileX: 47, tileY: 17 },
+  { id: 'alg_fd_caffeine', allergenId: 'caffeine_sensitivity', tileX: 52, tileY: 16 },
 
   // Whispering Pines (SW)
   { id: 'alg_wp_pollen', allergenId: 'pine_pollen', tileX: 16, tileY: 33 },
   { id: 'alg_wp_spores', allergenId: 'toxic_spores', tileX: 9, tileY: 32 },
+  { id: 'alg_wp_sawdust', allergenId: 'sawdust_resin', tileX: 13, tileY: 30 },
+  { id: 'alg_wp_wasp', allergenId: 'wasp_venom', tileX: 10, tileY: 38 },
 
   // Dead Signal Ridge (SE)
   { id: 'alg_ds_spores', allergenId: 'toxic_spores', tileX: 44, tileY: 34 },
   { id: 'alg_ds_latex', allergenId: 'latex', tileX: 51, tileY: 33 },
+  { id: 'alg_ds_mold', allergenId: 'mold_mildew', tileX: 48, tileY: 37 },
+  { id: 'alg_ds_dye', allergenId: 'food_dye', tileX: 41, tileY: 36 },
+
+  // Quarry Overlook (N-NE)
+  { id: 'alg_qo_nickel', allergenId: 'nickel_alloy', tileX: 46, tileY: 4 },
+  { id: 'alg_qo_wasp', allergenId: 'wasp_venom', tileX: 52, tileY: 5 },
 ];
 
 export const WORLD_PICKUPS: WorldPickupDef[] = [

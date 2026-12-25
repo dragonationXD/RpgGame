@@ -1,28 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core/GameState';
-import { ALLERGEN_IDS } from '../src/data/allergies';
+import { ALLERGEN_IDS, ALLERGENS } from '../src/data/allergies';
 import { AllergySystem, DEFAULT_ALLERGY_COUNT } from '../src/systems/AllergySystem';
 
 describe('AllergySystem & whole-body allergic reactions', () => {
-  it('generates a medical sheet with distinct valid allergens and a blood type', () => {
+  it('defines 12 diverse allergens across 4 categories with unique item triggers', () => {
+    expect(ALLERGEN_IDS).toHaveLength(12);
+    const categories = new Set(Object.values(ALLERGENS).map((a) => a.category));
+    expect(categories).toEqual(new Set(['environmental', 'food', 'contact', 'insect']));
+
+    const seenItems = new Set<string>();
+    for (const def of Object.values(ALLERGENS)) {
+      for (const itemId of def.linkedItemIds) {
+        expect(seenItems.has(itemId)).toBe(false);
+        seenItems.add(itemId);
+      }
+    }
+    expect(seenItems.has('ration_bar')).toBe(false);
+    expect(seenItems.has('medkit')).toBe(false);
+  });
+
+  it('generates a medical sheet with 4 distinct valid allergens spanning multiple categories', () => {
     const sys = new AllergySystem(() => 0.2);
     const profile = sys.getProfile();
 
     expect(profile.patientName).toBe('Alex Mercer');
     expect(profile.bloodType.length).toBeGreaterThan(0);
     expect(profile.allergies).toHaveLength(DEFAULT_ALLERGY_COUNT);
+    expect(DEFAULT_ALLERGY_COUNT).toBe(4);
     expect(new Set(profile.allergies).size).toBe(DEFAULT_ALLERGY_COUNT);
+    const cats = new Set(profile.allergies.map((id) => ALLERGENS[id].category));
+    expect(cats.size).toBe(4);
     for (const id of profile.allergies) {
       expect(ALLERGEN_IDS).toContain(id);
     }
   });
 
-  it('triggers exposure only for active player allergies (patches and items)', () => {
+  it('triggers exposure only for active player allergies (environmental, food, contact, insect)', () => {
     const sys = new AllergySystem();
     sys.setProfile({
       patientName: 'Alex Mercer',
       bloodType: 'O+',
-      allergies: ['pine_pollen', 'latex'],
+      allergies: [
+        'pine_pollen',
+        'latex',
+        'cocoa_allergy',
+        'food_dye',
+        'caffeine_sensitivity',
+        'sawdust_resin',
+        'nickel_alloy',
+        'wasp_venom',
+        'mold_mildew',
+      ],
     });
 
     const pollenDef = sys.checkPatchExposure('pine_pollen');
@@ -33,6 +62,15 @@ describe('AllergySystem & whole-body allergic reactions', () => {
     expect(sys.checkItemExposure('bandage')?.id).toBe('latex');
     expect(sys.checkItemExposure('work_gloves')?.id).toBe('latex');
     expect(sys.checkItemExposure('med_herb')?.id).toBe('pine_pollen');
+    expect(sys.checkItemExposure('chocolate_bar')?.id).toBe('cocoa_allergy');
+    expect(sys.checkItemExposure('sweet_candy')?.id).toBe('food_dye');
+    expect(sys.checkItemExposure('energy_soda')?.id).toBe('food_dye');
+    expect(sys.checkItemExposure('energy_tonic')?.id).toBe('caffeine_sensitivity');
+    expect(sys.checkItemExposure('timber_plank')?.id).toBe('sawdust_resin');
+    expect(sys.checkItemExposure('silver_watch')?.id).toBe('nickel_alloy');
+    expect(sys.checkItemExposure('foreman_harness')?.id).toBe('nickel_alloy');
+    expect(sys.checkPatchExposure('wasp_venom')?.category).toBe('insect');
+    expect(sys.checkPatchExposure('mold_mildew')?.category).toBe('environmental');
     expect(sys.checkItemExposure('ration_bar')).toBeNull();
   });
 
@@ -41,7 +79,7 @@ describe('AllergySystem & whole-body allergic reactions', () => {
     GameState.allergy.setProfile({
       patientName: 'Alex Mercer',
       bloodType: 'A+',
-      allergies: ['pine_pollen'],
+      allergies: ['pine_pollen', 'wasp_venom'],
     });
     GameState.injuries = [];
     const hpBefore = GameState.hp;

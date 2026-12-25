@@ -43,15 +43,25 @@ export type MedicalTool =
   | 'dental_drill'
   | 'cold_compress';
 
+export type AllergenCategory = 'environmental' | 'food' | 'contact' | 'insect';
+
 export type AllergenId =
   | 'pine_pollen'
   | 'rust_dust'
   | 'toxic_spores'
   | 'latex'
-  | 'chemical_fumes';
+  | 'chemical_fumes'
+  | 'cocoa_allergy'
+  | 'food_dye'
+  | 'caffeine_sensitivity'
+  | 'sawdust_resin'
+  | 'wasp_venom'
+  | 'mold_mildew'
+  | 'nickel_alloy';
 
 export interface AllergenDefinition {
   id: AllergenId;
+  category: AllergenCategory;
   nameKey: string;
   descKey: string;
   triggersKey: string;

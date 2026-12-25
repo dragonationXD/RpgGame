@@ -12,7 +12,6 @@ flowchart TD
     subgraph Scenes["Phaser Scenes (src/scenes/)"]
         Boot["BootScene"] --> Title["TitleScene"]
         Title --> World["WorldScene"]
-        Title -->|"Kombat Arena"| Combat["CombatScene"]
         World <-->|"pause / launch / resume"| Doctor["DoctorMinigameScene"]
         World <-->|"combat:start / combat:complete"| Combat
     end
@@ -76,7 +75,7 @@ flowchart TD
    - `TitleScene`: Animated atmospheric entry screen with bilingual premise, live `ES/EN` toggle, and controls summary.
    - `WorldScene`: Renders tilemap, camp landmarks, NPCs, missing persons, pickups, clues, clearable obstacles, pulsing hazards, Arcade Physics colliders, and floating `[F]`/`[I]` prompts.
    - `DoctorMinigameScene`: Full-screen Doctor POV operating clinic launched while `WorldScene` is paused.
-   - `CombatScene`: Side-view Mortal Kombat–inspired 2D fighting arena (launched from `WorldScene` or directly via the Title Screen's **Kombat Arena** fighter select). Uses `FighterRenderer.ts` for articulated poses, permanent-loss reflection, ice blocks, and X-Ray/Fatality sequences.
+   - `CombatScene`: Side-view Mortal Kombat–inspired 2D fighting arena (launched from `WorldScene` when encountering patrolling rivals). Uses `FighterRenderer.ts` for articulated poses, permanent-loss reflection, metal prosthetics, ice blocks, and X-Ray/Fatality sequences.
 
 5. **DOM UI Layer (`src/ui/`)**
    - Renders crisp, accessible, bilingual HTML/CSS overlays over the canvas (`HudView`, `InventoryModal`, `PartyDossierModal`, `DialogueModal`, `ToastManager`).

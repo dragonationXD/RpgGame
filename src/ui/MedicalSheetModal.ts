@@ -17,6 +17,9 @@ export class MedicalSheetModal {
           <div class="card" style="border-left: 4px solid ${def.color}">
             <div class="card-title-row">
               <span class="card-title">${t(def.nameKey)}</span>
+              <span class="chip chip-tool">${t(`allergen.cat.${def.category}`)}</span>
+            </div>
+            <div class="injury-chips" style="margin:4px 0">
               <span class="chip chip-injury">${t(`injury.${def.bodyInjury}`)} + ${t(`injury.${def.faceInjury}`)}</span>
             </div>
             <div class="card-desc">${t(def.descKey)}</div>

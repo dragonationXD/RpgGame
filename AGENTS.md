@@ -70,7 +70,7 @@ f:\RPG_Game
 │   │   ├── es.ts                 # Spanish dictionary
 │   │   └── I18nManager.ts        # Locale manager & t() helper
 │   ├── data/
-│   │   ├── allergies.ts          # 5 allergens & item trigger links
+│   │   ├── allergies.ts          # 12 diverse allergens across 4 categories & item trigger links
 │   │   ├── items.ts              # Consumables, materials, relics, gear, clues
 │   │   ├── party.ts              # 5-person squad & tool upgrade recipes
 │   │   ├── npcs.ts               # Base Camp NPCs & shop/intel catalogs
@@ -89,7 +89,7 @@ f:\RPG_Game
 │   │   └── TextureGenerator.ts   # Procedural Canvas texture generator (incl. face close-up & rivals)
 │   ├── scenes/
 │   │   ├── BootScene.ts          # Generates textures -> TitleScene
-│   │   ├── TitleScene.ts         # Bilingual title, start & Kombat Arena launcher
+│   │   ├── TitleScene.ts         # Bilingual title & start screen
 │   │   ├── WorldScene.ts         # Exploration, F pickup/labor, I interact, enemy patrols, allergens
 │   │   ├── DoctorMinigameScene.ts# Doctor POV surgical minigame (body + face zoom, fatal errors)
 │   │   ├── FighterRenderer.ts    # Articulated side-view fighter renderer

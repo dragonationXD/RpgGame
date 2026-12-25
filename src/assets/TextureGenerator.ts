@@ -859,6 +859,13 @@ export const TextureGenerator = {
     drawAllergenPatch('allergen_toxic_spores', 'rgba(157,109,232,0.72)', 'rgba(157,109,232,0.22)');
     drawAllergenPatch('allergen_latex', 'rgba(232,238,245,0.78)', 'rgba(232,238,245,0.22)');
     drawAllergenPatch('allergen_chemical_fumes', 'rgba(103,217,108,0.72)', 'rgba(103,217,108,0.22)');
+    drawAllergenPatch('allergen_cocoa_allergy', 'rgba(176,109,67,0.75)', 'rgba(176,109,67,0.22)');
+    drawAllergenPatch('allergen_food_dye', 'rgba(242,112,156,0.75)', 'rgba(242,112,156,0.22)');
+    drawAllergenPatch('allergen_caffeine_sensitivity', 'rgba(56,232,255,0.72)', 'rgba(56,232,255,0.22)');
+    drawAllergenPatch('allergen_sawdust_resin', 'rgba(196,141,79,0.74)', 'rgba(196,141,79,0.22)');
+    drawAllergenPatch('allergen_wasp_venom', 'rgba(250,204,21,0.80)', 'rgba(250,204,21,0.24)');
+    drawAllergenPatch('allergen_mold_mildew', 'rgba(82,143,104,0.76)', 'rgba(82,143,104,0.22)');
+    drawAllergenPatch('allergen_nickel_alloy', 'rgba(148,163,184,0.78)', 'rgba(148,163,184,0.22)');
   },
 
   /**
