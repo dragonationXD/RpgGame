@@ -13,6 +13,8 @@ import { ToastManager } from './ToastManager';
 export class UIManager {
   private hud: HudView;
   private modalHost: HTMLElement;
+  private visionOverlay: HTMLElement;
+  private gameContainer: HTMLElement | null;
   private inventoryModal = new InventoryModal();
   private medicalSheetModal = new MedicalSheetModal();
   private partyModal = new PartyDossierModal();
@@ -21,6 +23,11 @@ export class UIManager {
   private worldStarted = false;
 
   constructor(uiRoot: HTMLElement) {
+    this.gameContainer = document.getElementById('game-container');
+    this.visionOverlay = document.createElement('div');
+    this.visionOverlay.className = 'vision-overlay';
+    document.body.appendChild(this.visionOverlay);
+
     new ToastManager(uiRoot);
     this.hud = new HudView(uiRoot);
 
@@ -36,25 +43,68 @@ export class UIManager {
     return this.currentModal.type !== 'none';
   }
 
+  /**
+   * Applies conjunctivitis vision blur and eye-loss peripheral darkness
+   * only during field exploration (keeps the Doctor's surgical view crystal clear).
+   */
+  private syncVisionEffects(): void {
+    const activeInField = this.worldStarted && !GameState.inDoctorMinigame;
+    if (this.gameContainer) {
+      this.gameContainer.classList.remove('blur-mild', 'blur-heavy');
+    }
+    this.visionOverlay.className = 'vision-overlay';
+
+    if (!activeInField) return;
+
+    const snap = GameState.getSnapshot();
+    const lostLeft = snap.permanentLosses.lostEyes.includes('left_eye');
+    const lostRight = snap.permanentLosses.lostEyes.includes('right_eye');
+    const hasConjunctivitis = snap.conjunctivitisCount > 0;
+
+    if (lostLeft && lostRight) {
+      this.gameContainer?.classList.add('blur-heavy');
+      this.visionOverlay.classList.add('eye-both-lost');
+      return;
+    }
+
+    if (snap.conjunctivitisCount >= 2) {
+      this.gameContainer?.classList.add('blur-heavy');
+    } else if (hasConjunctivitis) {
+      this.gameContainer?.classList.add('blur-mild');
+    }
+
+    if (lostLeft) {
+      this.visionOverlay.classList.add('eye-left-lost');
+    } else if (lostRight) {
+      this.visionOverlay.classList.add('eye-right-lost');
+    } else if (hasConjunctivitis) {
+      this.visionOverlay.classList.add('conjunctivitis');
+    }
+  }
+
   private bindEvents(): void {
     EventBus.on('world:started', () => {
       this.worldStarted = true;
       this.hud.setVisible(!GameState.inDoctorMinigame);
+      this.syncVisionEffects();
     });
 
     EventBus.on('state:changed', () => {
       const showHud = this.worldStarted && !GameState.inDoctorMinigame;
       this.hud.setVisible(showHud);
+      this.syncVisionEffects();
     });
 
     EventBus.on('doctor:start', () => {
       this.hud.setVisible(false);
+      this.syncVisionEffects();
     });
 
     EventBus.on('doctor:complete', () => {
       if (this.worldStarted) {
         this.hud.setVisible(true);
       }
+      this.syncVisionEffects();
     });
 
     EventBus.on('modal:open', (modal) => {

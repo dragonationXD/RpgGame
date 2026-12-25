@@ -1,9 +1,13 @@
 import type {
   DoctorGrade,
   DoctorMinigameResult,
+  EyeSide,
   InjuryInstance,
   InjuryType,
+  LimbPart,
   MedicalTool,
+  PermanentLosses,
+  SurgicalConsequence,
   WoundRegion,
   WoundState,
 } from '../core/types';
@@ -14,6 +18,7 @@ export const WOUND_STEP_PIPELINE: Record<InjuryType, MedicalTool[]> = {
   laceration: ['antiseptic', 'suture', 'bandage'],
   burn: ['antiseptic', 'bandage'],
   contusion: ['antiseptic', 'bandage'],
+  allergic_rash: ['cold_compress', 'antiseptic'],
   // Facial wounds
   conjunctivitis: ['eyedrops'],
   scratch: ['antiseptic', 'bandage'],
@@ -34,18 +39,31 @@ export function isFaceInjuryType(type: InjuryType): boolean {
   return FACE_INJURY_SET.has(type);
 }
 
-export const BODY_WOUND_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
-  { x: 560, y: 312, zoneKey: 'bodyZone.shoulder' },
-  { x: 645, y: 375, zoneKey: 'bodyZone.chest' },
-  { x: 726, y: 405, zoneKey: 'bodyZone.forearm' },
-  { x: 602, y: 468, zoneKey: 'bodyZone.rib' },
-  { x: 605, y: 542, zoneKey: 'bodyZone.leg' },
+/** Anatomically aligned with patient_body (420x440 scaled 1.06, centered at 640,384). */
+export const BODY_WOUND_ANCHORS: Array<{
+  x: number;
+  y: number;
+  zoneKey: string;
+  consequence: SurgicalConsequence;
+  targetPart?: LimbPart;
+}> = [
+  { x: 528, y: 386, zoneKey: 'bodyZone.left_arm', consequence: 'lose_limb', targetPart: 'left_arm' },
+  { x: 752, y: 386, zoneKey: 'bodyZone.right_arm', consequence: 'lose_limb', targetPart: 'right_arm' },
+  { x: 640, y: 358, zoneKey: 'bodyZone.chest', consequence: 'fatal' },
+  { x: 640, y: 421, zoneKey: 'bodyZone.rib', consequence: 'fatal' },
+  { x: 601, y: 542, zoneKey: 'bodyZone.left_leg', consequence: 'lose_limb', targetPart: 'left_leg' },
+  { x: 679, y: 542, zoneKey: 'bodyZone.right_leg', consequence: 'lose_limb', targetPart: 'right_leg' },
 ];
 
 /** Anatomically aligned with patient_face_closeup (460x440) centered at (640, 355). */
-export const FACE_EYE_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
-  { x: 574, y: 308, zoneKey: 'bodyZone.left_eye' },
-  { x: 706, y: 308, zoneKey: 'bodyZone.right_eye' },
+export const FACE_EYE_ANCHORS: Array<{
+  x: number;
+  y: number;
+  zoneKey: string;
+  targetPart: EyeSide;
+}> = [
+  { x: 574, y: 308, zoneKey: 'bodyZone.left_eye', targetPart: 'left_eye' },
+  { x: 706, y: 308, zoneKey: 'bodyZone.right_eye', targetPart: 'right_eye' },
 ];
 
 export const FACE_MOUTH_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
@@ -66,6 +84,34 @@ export const FACE_SKIN_ANCHORS: Array<{ x: number; y: number; zoneKey: string }>
 
 export const REQUIRED_STITCH_NODES = 3;
 
+export function emptyPermanentLosses(): PermanentLosses {
+  return { lostEyes: [], lostTeeth: 0, lostLimbs: [] };
+}
+
+export function getConsequenceForZone(
+  type: InjuryType,
+  zoneKey: string,
+): { consequence: SurgicalConsequence; targetPart?: EyeSide | LimbPart | 'tooth' } {
+  if (type === 'conjunctivitis') {
+    const eye: EyeSide = zoneKey === 'bodyZone.right_eye' ? 'right_eye' : 'left_eye';
+    return { consequence: 'lose_eye', targetPart: eye };
+  }
+  if (type === 'cavity') {
+    return { consequence: 'lose_tooth', targetPart: 'tooth' };
+  }
+  if (zoneKey === 'bodyZone.left_arm') return { consequence: 'lose_limb', targetPart: 'left_arm' };
+  if (zoneKey === 'bodyZone.right_arm') return { consequence: 'lose_limb', targetPart: 'right_arm' };
+  if (zoneKey === 'bodyZone.left_leg') return { consequence: 'lose_limb', targetPart: 'left_leg' };
+  if (zoneKey === 'bodyZone.right_leg') return { consequence: 'lose_limb', targetPart: 'right_leg' };
+  return { consequence: 'fatal' };
+}
+
+export interface MistakeOutcome {
+  fatal: boolean;
+  consequence: SurgicalConsequence;
+  lostPart?: EyeSide | LimbPart | 'tooth';
+}
+
 export class DoctorMinigameSystem {
   private wounds: WoundState[] = [];
   private selectedTool: MedicalTool = 'antiseptic';
@@ -76,13 +122,24 @@ export class DoctorMinigameSystem {
   private fatalExpectedTool?: MedicalTool;
   private initialMissingHp = 0;
 
+  private existingLosses: PermanentLosses;
+  private sessionLostEyes: EyeSide[] = [];
+  private sessionLostTeeth = 0;
+  private sessionLostLimbs: LimbPart[] = [];
+
   constructor(
     injuries: InjuryInstance[],
     hp: number,
     maxHp: number,
     rng: () => number = Math.random,
+    existingLosses: PermanentLosses = emptyPermanentLosses(),
   ) {
     this.initialMissingHp = Math.max(0, maxHp - hp);
+    this.existingLosses = {
+      lostEyes: [...existingLosses.lostEyes],
+      lostTeeth: existingLosses.lostTeeth,
+      lostLimbs: [...existingLosses.lostLimbs],
+    };
     this.wounds = this.buildWounds(injuries, hp, maxHp, rng);
     const firstNeeded = this.getNextRecommendedTool();
     if (firstNeeded) {
@@ -90,12 +147,12 @@ export class DoctorMinigameSystem {
     }
   }
 
-  private pickAnchor(
-    pool: Array<{ x: number; y: number; zoneKey: string }>,
+  private pickAnchor<T extends { x: number; y: number; zoneKey: string }>(
+    pool: T[],
     usedKeys: Set<string>,
     rng: () => number,
     preferredZoneKey?: string,
-  ): { x: number; y: number; zoneKey: string } {
+  ): T {
     if (preferredZoneKey) {
       const exact = pool.find(
         (a) => a.zoneKey === preferredZoneKey && !usedKeys.has(`${a.x}:${a.y}`),
@@ -114,6 +171,13 @@ export class DoctorMinigameSystem {
     return picked;
   }
 
+  private mapLegacyBodyZone(zoneKey: string): string {
+    if (zoneKey === 'bodyZone.shoulder') return 'bodyZone.left_arm';
+    if (zoneKey === 'bodyZone.forearm') return 'bodyZone.right_arm';
+    if (zoneKey === 'bodyZone.leg') return 'bodyZone.left_leg';
+    return zoneKey;
+  }
+
   private buildWounds(
     injuries: InjuryInstance[],
     hp: number,
@@ -128,18 +192,18 @@ export class DoctorMinigameSystem {
       practice: boolean;
     }> = [];
 
-    for (const injury of injuries.slice(0, 7)) {
+    for (const injury of injuries.slice(0, 8)) {
       const region: WoundRegion = isFaceInjuryType(injury.type) ? 'face' : 'body';
       chosen.push({
         injury,
         type: injury.type,
-        zoneKey: injury.bodyZoneKey,
+        zoneKey: region === 'body' ? this.mapLegacyBodyZone(injury.bodyZoneKey) : injury.bodyZoneKey,
         region,
         practice: false,
       });
     }
 
-    // If no active injuries but missing HP, generate one body + one facial wound
+    // If no active injuries but missing HP, generate one vital + one limb/face wound
     if (chosen.length === 0 && hp < maxHp) {
       chosen.push({
         injury: null,
@@ -159,23 +223,31 @@ export class DoctorMinigameSystem {
       }
     }
 
-    // Full health preventive checkup: 1 body wound + 3 facial wounds
+    // Full health preventive checkup: vital + limb + eye + mouth
     if (chosen.length === 0) {
-      chosen.push(
-        {
-          injury: null,
-          type: 'laceration',
-          zoneKey: 'bodyZone.shoulder',
-          region: 'body',
-          practice: true,
-        },
-        {
+      const availableLimb = BODY_WOUND_ANCHORS.find(
+        (a) => a.targetPart && !this.existingLosses.lostLimbs.includes(a.targetPart),
+      );
+      chosen.push({
+        injury: null,
+        type: 'laceration',
+        zoneKey: availableLimb ? availableLimb.zoneKey : 'bodyZone.chest',
+        region: 'body',
+        practice: true,
+      });
+      const availableEye = FACE_EYE_ANCHORS.find(
+        (e) => !this.existingLosses.lostEyes.includes(e.targetPart),
+      );
+      if (availableEye) {
+        chosen.push({
           injury: null,
           type: 'conjunctivitis',
-          zoneKey: 'bodyZone.left_eye',
+          zoneKey: availableEye.zoneKey,
           region: 'face',
           practice: true,
-        },
+        });
+      }
+      chosen.push(
         {
           injury: null,
           type: 'cavity',
@@ -193,29 +265,47 @@ export class DoctorMinigameSystem {
       );
     }
 
+    const validBodyPool = BODY_WOUND_ANCHORS.filter(
+      (a) => !a.targetPart || !this.existingLosses.lostLimbs.includes(a.targetPart),
+    );
+    const validEyePool = FACE_EYE_ANCHORS.filter(
+      (e) => !this.existingLosses.lostEyes.includes(e.targetPart),
+    );
+
     const usedBody = new Set<string>();
     const usedEyes = new Set<string>();
     const usedMouth = new Set<string>();
     const usedSkin = new Set<string>();
 
-    return chosen.map((item, idx) => {
+    const wounds: WoundState[] = [];
+    chosen.forEach((item, idx) => {
+      if (item.type === 'conjunctivitis' && validEyePool.length === 0) {
+        return;
+      }
+
       let anchor: { x: number; y: number; zoneKey: string };
       if (item.region === 'body') {
-        anchor = this.pickAnchor(BODY_WOUND_ANCHORS, usedBody, rng, item.zoneKey);
+        const pool = validBodyPool.length > 0 ? validBodyPool : BODY_WOUND_ANCHORS.filter((a) => a.consequence === 'fatal');
+        anchor = this.pickAnchor(pool, usedBody, rng, item.zoneKey);
       } else if (item.type === 'conjunctivitis') {
-        anchor = this.pickAnchor(FACE_EYE_ANCHORS, usedEyes, rng, item.zoneKey);
+        anchor = this.pickAnchor(validEyePool, usedEyes, rng, item.zoneKey);
       } else if (item.type === 'cavity') {
         anchor = this.pickAnchor(FACE_MOUTH_ANCHORS, usedMouth, rng, item.zoneKey);
       } else {
         anchor = this.pickAnchor(FACE_SKIN_ANCHORS, usedSkin, rng, item.zoneKey);
       }
 
-      return {
+      const { consequence, targetPart } = getConsequenceForZone(item.type, anchor.zoneKey);
+
+      wounds.push({
         id: `wound_${idx + 1}`,
         injuryId: item.injury?.id ?? null,
         type: item.type,
         region: item.region,
         bodyZoneKey: anchor.zoneKey,
+        consequence,
+        targetPart,
+        lost: false,
         x: anchor.x,
         y: anchor.y,
         steps: [...WOUND_STEP_PIPELINE[item.type]],
@@ -224,8 +314,10 @@ export class DoctorMinigameSystem {
         stitchNodesHit: 0,
         treated: false,
         isPractice: item.practice,
-      };
+      });
     });
+
+    return wounds;
   }
 
   getWounds(): WoundState[] {
@@ -244,6 +336,14 @@ export class DoctorMinigameSystem {
 
   getWound(woundId: string): WoundState | undefined {
     return this.wounds.find((w) => w.id === woundId);
+  }
+
+  getCombinedLosses(): PermanentLosses {
+    return {
+      lostEyes: Array.from(new Set([...this.existingLosses.lostEyes, ...this.sessionLostEyes])),
+      lostTeeth: this.existingLosses.lostTeeth + this.sessionLostTeeth,
+      lostLimbs: Array.from(new Set([...this.existingLosses.lostLimbs, ...this.sessionLostLimbs])),
+    };
   }
 
   getSelectedTool(): MedicalTool {
@@ -375,7 +475,66 @@ export class DoctorMinigameSystem {
     };
   }
 
-  /** Zero-tolerance rule: any surgical mistake is immediately fatal. */
+  /**
+   * Anatomical surgical error consequence:
+   * - Vital wounds (chest, rib, facial skin): immediately fatal.
+   * - Eye (conjunctivitis): permanently loses that eye (survives).
+   * - Tooth (cavity): permanently loses a tooth (survives).
+   * - Limb (left/right arm or leg): permanently loses that limb (survives).
+   */
+  registerWoundMistake(
+    woundId: string,
+    wrongTool: MedicalTool,
+    expectedTool: MedicalTool | null,
+  ): MistakeOutcome {
+    const wound = this.getWound(woundId);
+    if (!wound || wound.consequence === 'fatal') {
+      this.registerMistake(wrongTool, expectedTool);
+      return { fatal: true, consequence: 'fatal' };
+    }
+
+    this.mistakes += 1;
+    wound.lost = true;
+    wound.treated = true;
+    wound.stepProgress = 0;
+
+    if (wound.consequence === 'lose_eye' && wound.targetPart && wound.targetPart !== 'tooth') {
+      const eye = wound.targetPart as EyeSide;
+      if (!this.sessionLostEyes.includes(eye) && !this.existingLosses.lostEyes.includes(eye)) {
+        this.sessionLostEyes.push(eye);
+      }
+      this.stability = Math.max(15, this.stability - 20);
+      return { fatal: false, consequence: 'lose_eye', lostPart: eye };
+    }
+
+    if (wound.consequence === 'lose_tooth') {
+      this.sessionLostTeeth += 1;
+      this.stability = Math.max(15, this.stability - 15);
+      return { fatal: false, consequence: 'lose_tooth', lostPart: 'tooth' };
+    }
+
+    if (wound.consequence === 'lose_limb' && wound.targetPart && wound.targetPart !== 'tooth') {
+      const limb = wound.targetPart as LimbPart;
+      if (!this.sessionLostLimbs.includes(limb) && !this.existingLosses.lostLimbs.includes(limb)) {
+        this.sessionLostLimbs.push(limb);
+      }
+      // Mark any other untreated wounds on the exact same lost limb as lost
+      for (const other of this.wounds) {
+        if (!other.treated && other.targetPart === limb) {
+          other.lost = true;
+          other.treated = true;
+          other.stepProgress = 0;
+        }
+      }
+      this.stability = Math.max(15, this.stability - 25);
+      return { fatal: false, consequence: 'lose_limb', lostPart: limb };
+    }
+
+    this.registerMistake(wrongTool, expectedTool);
+    return { fatal: true, consequence: 'fatal' };
+  }
+
+  /** Fatal vital-organ error (also retained as direct fatal helper). */
   registerMistake(wrongTool?: MedicalTool, expectedTool?: MedicalTool | null): number {
     this.mistakes += 1;
     this.stability = 0;
@@ -413,6 +572,9 @@ export class DoctorMinigameSystem {
         aborted: true,
         failed: false,
         patientDied: false,
+        lostEyes: [],
+        lostTeethGained: 0,
+        lostLimbs: [],
         grade: 'C',
         stabilityRemaining: this.stability,
         mistakes: this.mistakes,
@@ -432,6 +594,9 @@ export class DoctorMinigameSystem {
         patientDied: this.patientDead,
         fatalWrongTool: this.fatalWrongTool,
         fatalExpectedTool: this.fatalExpectedTool,
+        lostEyes: [...this.sessionLostEyes],
+        lostTeethGained: this.sessionLostTeeth,
+        lostLimbs: [...this.sessionLostLimbs],
         grade: 'C',
         stabilityRemaining: 0,
         mistakes: this.mistakes,
@@ -464,6 +629,9 @@ export class DoctorMinigameSystem {
       aborted: false,
       failed: false,
       patientDied: false,
+      lostEyes: [...this.sessionLostEyes],
+      lostTeethGained: this.sessionLostTeeth,
+      lostLimbs: [...this.sessionLostLimbs],
       grade,
       stabilityRemaining: this.stability,
       mistakes: this.mistakes,

@@ -1,40 +1,46 @@
 import { describe, expect, it } from 'vitest';
+import { GameState } from '../src/core/GameState';
 import type { InjuryInstance } from '../src/core/types';
+import { WORLD_OBSTACLES } from '../src/data/worldMap';
 import {
   DoctorMinigameSystem,
   FACE_EYE_ANCHORS,
   FACE_MOUTH_ANCHORS,
   FACE_SKIN_ANCHORS,
 } from '../src/systems/DoctorMinigameSystem';
+import { PartySystem } from '../src/systems/PartySystem';
+import { PhysicalLaborSystem } from '../src/systems/PhysicalLaborSystem';
 
 describe('DoctorMinigameSystem', () => {
-  it('follows required clinical pipelines and applies healing rewards on S grade', () => {
+  it('follows required clinical pipelines including allergic_rash and awards S grade', () => {
     const injuries: InjuryInstance[] = [
-      { id: 'inj_1', type: 'shrapnel', severity: 1, bodyZoneKey: 'bodyZone.shoulder', region: 'body' },
-      { id: 'inj_2', type: 'laceration', severity: 1, bodyZoneKey: 'bodyZone.forearm', region: 'body' },
+      { id: 'inj_1', type: 'shrapnel', severity: 1, bodyZoneKey: 'bodyZone.left_arm', region: 'body' },
+      { id: 'inj_2', type: 'laceration', severity: 1, bodyZoneKey: 'bodyZone.chest', region: 'body' },
+      { id: 'inj_3', type: 'allergic_rash', severity: 1, bodyZoneKey: 'bodyZone.right_arm', region: 'body' },
     ];
     const sys = new DoctorMinigameSystem(injuries, 60, 100);
-    expect(sys.getWounds()).toHaveLength(2);
+    expect(sys.getWounds()).toHaveLength(3);
 
-    // Wound 1 (shrapnel): forceps -> antiseptic -> bandage
     expect(sys.advanceStepProgress('wound_1', 'antiseptic', 1).status).toBe('invalid');
     expect(sys.advanceStepProgress('wound_1', 'forceps', 1).status).toBe('step_complete');
     expect(sys.advanceStepProgress('wound_1', 'antiseptic', 1).status).toBe('step_complete');
     expect(sys.advanceStepProgress('wound_1', 'bandage', 1).status).toBe('wound_complete');
 
-    // Wound 2 (laceration): antiseptic -> suture (3 nodes) -> bandage
     expect(sys.advanceStepProgress('wound_2', 'antiseptic', 1).status).toBe('step_complete');
     expect(sys.hitStitchNode('wound_2', 'suture').status).toBe('stitch_added');
     expect(sys.hitStitchNode('wound_2', 'suture').status).toBe('stitch_added');
     expect(sys.hitStitchNode('wound_2', 'suture').status).toBe('step_complete');
     expect(sys.advanceStepProgress('wound_2', 'bandage', 1).status).toBe('wound_complete');
 
+    expect(sys.advanceStepProgress('wound_3', 'cold_compress', 1).status).toBe('step_complete');
+    expect(sys.advanceStepProgress('wound_3', 'antiseptic', 1).status).toBe('wound_complete');
+
     expect(sys.isComplete()).toBe(true);
     const result = sys.buildResult(false);
     expect(result.grade).toBe('S');
     expect(result.patientDied).toBe(false);
     expect(result.hpRestored).toBe(40);
-    expect(result.curedInjuryIds).toEqual(['inj_1', 'inj_2']);
+    expect(result.curedInjuryIds).toEqual(['inj_1', 'inj_2', 'inj_3']);
   });
 
   it('places all 5 facial conditions in their proper anatomical zones and treats them', () => {
@@ -74,14 +80,66 @@ describe('DoctorMinigameSystem', () => {
     expect(sys.buildResult(false).curedInjuryIds).toEqual(['f1', 'f2', 'f3', 'f4', 'f5']);
   });
 
-  it('kills the patient immediately on a single surgical mistake', () => {
-    const sys = new DoctorMinigameSystem([], 100, 100);
-    expect(sys.isPracticeSession()).toBe(true);
-    expect(sys.getWoundsByRegion('body').length).toBeGreaterThan(0);
-    expect(sys.getWoundsByRegion('face').length).toBeGreaterThan(0);
+  it('causes permanent eye, tooth, or limb loss instead of death on non-vital surgical mistakes', () => {
+    const injuries: InjuryInstance[] = [
+      { id: 'e1', type: 'conjunctivitis', severity: 1, bodyZoneKey: 'bodyZone.left_eye', region: 'face' },
+      { id: 't1', type: 'cavity', severity: 1, bodyZoneKey: 'bodyZone.mouth', region: 'face' },
+      { id: 'l1', type: 'shrapnel', severity: 1, bodyZoneKey: 'bodyZone.left_arm', region: 'body' },
+      { id: 'g1', type: 'laceration', severity: 1, bodyZoneKey: 'bodyZone.right_leg', region: 'body' },
+    ];
+    const sys = new DoctorMinigameSystem(injuries, 60, 100);
 
-    const remaining = sys.registerMistake('forceps', 'eyedrops');
-    expect(remaining).toBe(0);
+    const eyeMistake = sys.registerWoundMistake('wound_1', 'forceps', 'eyedrops');
+    expect(eyeMistake.fatal).toBe(false);
+    expect(eyeMistake.lostPart).toBe('left_eye');
+
+    const toothMistake = sys.registerWoundMistake('wound_2', 'bandage', 'dental_drill');
+    expect(toothMistake.fatal).toBe(false);
+    expect(toothMistake.lostPart).toBe('tooth');
+
+    const armMistake = sys.registerWoundMistake('wound_3', 'eyedrops', 'forceps');
+    expect(armMistake.fatal).toBe(false);
+    expect(armMistake.lostPart).toBe('left_arm');
+
+    const legMistake = sys.registerWoundMistake('wound_4', 'dental_drill', 'antiseptic');
+    expect(legMistake.fatal).toBe(false);
+    expect(legMistake.lostPart).toBe('right_leg');
+
+    expect(sys.isDead()).toBe(false);
+    expect(sys.isComplete()).toBe(true);
+
+    const res = sys.buildResult(false);
+    expect(res.patientDied).toBe(false);
+    expect(res.lostEyes).toEqual(['left_eye']);
+    expect(res.lostTeethGained).toBe(1);
+    expect(res.lostLimbs).toEqual(['left_arm', 'right_leg']);
+
+    // Verify gameplay penalties when persisted into GameState
+    GameState.resetNewGame(false);
+    const speedBefore = GameState.getMovementSpeedMultiplier();
+    GameState.applyDoctorResult(res);
+    expect(GameState.permanentLosses.lostEyes).toContain('left_eye');
+    expect(GameState.permanentLosses.lostTeeth).toBe(1);
+    expect(GameState.permanentLosses.lostLimbs).toEqual(['left_arm', 'right_leg']);
+    expect(GameState.getMovementSpeedMultiplier()).toBeLessThan(speedBefore);
+
+    const party = new PartySystem();
+    const labor = new PhysicalLaborSystem();
+    const obs = WORLD_OBSTACLES[0];
+    const normalCost = labor.previewObstacle(obs, 100, party, {}, []).staminaCost;
+    const oneArmCost = labor.previewObstacle(obs, 100, party, {}, ['left_arm']).staminaCost;
+    expect(oneArmCost).toBeGreaterThan(normalCost);
+  });
+
+  it('kills the patient immediately on a vital surgical mistake', () => {
+    const sys = new DoctorMinigameSystem(
+      [{ id: 'v1', type: 'laceration', severity: 1, bodyZoneKey: 'bodyZone.chest', region: 'body' }],
+      70,
+      100,
+    );
+
+    const vitalMistake = sys.registerWoundMistake('wound_1', 'forceps', 'antiseptic');
+    expect(vitalMistake.fatal).toBe(true);
     expect(sys.isDead()).toBe(true);
     expect(sys.isFailed()).toBe(true);
 
@@ -89,7 +147,7 @@ describe('DoctorMinigameSystem', () => {
     expect(failResult.failed).toBe(true);
     expect(failResult.patientDied).toBe(true);
     expect(failResult.fatalWrongTool).toBe('forceps');
-    expect(failResult.fatalExpectedTool).toBe('eyedrops');
+    expect(failResult.fatalExpectedTool).toBe('antiseptic');
     expect(failResult.grade).toBe('C');
     expect(failResult.hpRestored).toBe(0);
     expect(failResult.curedInjuryIds).toEqual([]);

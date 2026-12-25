@@ -37,6 +37,25 @@ export class HudView {
             .join('')
         : `<span class="chip chip-healthy">${t('ui.healthy')}</span>`;
 
+    const visionBadge =
+      snap.conjunctivitisCount > 0
+        ? `<span class="chip chip-missing">${t('hud.blurredVision')}</span>`
+        : '';
+
+    const lossParts: string[] = [
+      ...snap.permanentLosses.lostEyes.map((e) => t(`loss.${e}`)),
+      ...snap.permanentLosses.lostLimbs.map((l) => t(`loss.${l}`)),
+    ];
+    if (snap.permanentLosses.lostTeeth > 0) {
+      lossParts.push(t('loss.teethCount', { count: snap.permanentLosses.lostTeeth }));
+    }
+    const lossesHtml =
+      lossParts.length > 0
+        ? `<div class="injury-chips">${lossParts
+            .map((lbl) => `<span class="chip chip-deceased">− ${lbl}</span>`)
+            .join('')}</div>`
+        : '';
+
     const langLabel = I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es';
 
     this.root.innerHTML = `
@@ -67,7 +86,8 @@ export class HudView {
           <span class="chip chip-tool">${t(TOOL_NAME_KEYS[snap.toolTier])} (${t('ui.toolTier', { tier: snap.toolTier })})</span>
           <span>${t('ui.casesResolved', { done: snap.resolvedCount, total: snap.totalPersons })}</span>
         </div>
-        <div class="injury-chips">${injuriesHtml}</div>
+        <div class="injury-chips">${injuriesHtml}${visionBadge}</div>
+        ${lossesHtml}
       </div>
 
       <div class="hud-top-right">

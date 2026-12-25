@@ -544,15 +544,34 @@ export class WorldScene extends Phaser.Scene {
         } else if (result.failed) {
           EventBus.emit('toast:show', { message: t('toast.healedFailed'), kind: 'error' });
         } else {
-          EventBus.emit('toast:show', {
-            message: t('toast.healedComplete', {
-              grade: result.grade,
-              hp: result.hpRestored,
-              cured: result.curedInjuryIds.length,
-            }),
-            kind: 'success',
-            durationMs: 4200,
-          });
+          const lossLabels: string[] = [
+            ...result.lostEyes.map((e) => t(`loss.${e}`)),
+            ...result.lostLimbs.map((l) => t(`loss.${l}`)),
+          ];
+          if (result.lostTeethGained > 0) {
+            lossLabels.push(t('loss.teethCount', { count: result.lostTeethGained }));
+          }
+          if (lossLabels.length > 0) {
+            EventBus.emit('toast:show', {
+              message: t('toast.healedWithLosses', {
+                grade: result.grade,
+                hp: result.hpRestored,
+                losses: lossLabels.join(', '),
+              }),
+              kind: 'error',
+              durationMs: 5000,
+            });
+          } else {
+            EventBus.emit('toast:show', {
+              message: t('toast.healedComplete', {
+                grade: result.grade,
+                hp: result.hpRestored,
+                cured: result.curedInjuryIds.length,
+              }),
+              kind: 'success',
+              durationMs: 4200,
+            });
+          }
         }
       }),
     );
@@ -644,7 +663,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.keys.w.isDown || this.keys.up.isDown) vy -= 1;
     if (this.keys.s.isDown || this.keys.down.isDown) vy += 1;
 
-    const speed = 215;
+    const speed = 215 * GameState.getMovementSpeedMultiplier();
     if (vx !== 0 || vy !== 0) {
       const len = Math.hypot(vx, vy);
       body.setVelocity((vx / len) * speed, (vy / len) * speed);
@@ -713,6 +732,8 @@ export class WorldScene extends Phaser.Scene {
         const res = GameState.triggerAllergicReaction(av.def.allergenId);
         if (res.triggered) {
           SoundManager.allergyAlert();
+          this.player.setTint(0xff9ad5);
+          this.time.delayedCall(500, () => this.player.clearTint());
           this.cameras.main.shake(170, 0.008);
           this.cameras.main.flash(180, 190, 60, 190);
           if (res.emergencyExtract) {
@@ -728,10 +749,11 @@ export class WorldScene extends Phaser.Scene {
                 allergen: t(allergenDef.nameKey),
                 damage: res.damage,
                 stamina: res.staminaLoss,
-                injury: t(`injury.${allergenDef.reactionInjury}`),
+                body: t(`injury.${allergenDef.bodyInjury}`),
+                face: t(`injury.${allergenDef.faceInjury}`),
               }),
               kind: 'error',
-              durationMs: 4000,
+              durationMs: 4400,
             });
           }
         }
@@ -842,6 +864,7 @@ export class WorldScene extends Phaser.Scene {
           GameState.stamina,
           GameState.party,
           GameState.equipped,
+          GameState.permanentLosses.lostLimbs,
         );
         const name = t(bestF.item.def.nameKey);
         const text =
@@ -913,6 +936,8 @@ export class WorldScene extends Phaser.Scene {
       if (allergen) {
         const react = GameState.triggerAllergicReaction(allergen.id);
         SoundManager.allergyAlert();
+        this.player.setTint(0xff9ad5);
+        this.time.delayedCall(500, () => this.player.clearTint());
         this.cameras.main.flash(160, 190, 60, 190);
         if (react.emergencyExtract) {
           this.player.setPosition(GameState.playerX, GameState.playerY);
@@ -922,10 +947,11 @@ export class WorldScene extends Phaser.Scene {
             item: itemDef ? t(itemDef.nameKey) : pk.def.itemId,
             allergen: t(allergen.nameKey),
             damage: react.damage,
-            injury: t(`injury.${allergen.reactionInjury}`),
+            body: t(`injury.${allergen.bodyInjury}`),
+            face: t(`injury.${allergen.faceInjury}`),
           }),
           kind: 'error',
-          durationMs: 4200,
+          durationMs: 4500,
         });
       }
       EventBus.emit('state:changed');
@@ -938,6 +964,7 @@ export class WorldScene extends Phaser.Scene {
       GameState.stamina,
       GameState.party,
       GameState.equipped,
+      GameState.permanentLosses.lostLimbs,
     );
     if (!preview.canClear) {
       SoundManager.medicalError();
@@ -954,7 +981,7 @@ export class WorldScene extends Phaser.Scene {
     this.clearingObstacle = {
       target: target.item,
       elapsed: 0,
-      duration: 0.55,
+      duration: 0.55 * GameState.getLaborDurationMultiplier(),
     };
   }
 
@@ -982,6 +1009,8 @@ export class WorldScene extends Phaser.Scene {
       GameState.stamina,
       GameState.party,
       GameState.equipped,
+      Math.random,
+      GameState.permanentLosses.lostLimbs,
     );
     if (!result.cleared) return;
 

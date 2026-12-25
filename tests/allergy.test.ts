@@ -3,7 +3,7 @@ import { GameState } from '../src/core/GameState';
 import { ALLERGEN_IDS } from '../src/data/allergies';
 import { AllergySystem, DEFAULT_ALLERGY_COUNT } from '../src/systems/AllergySystem';
 
-describe('AllergySystem & allergic reactions', () => {
+describe('AllergySystem & whole-body allergic reactions', () => {
   it('generates a medical sheet with distinct valid allergens and a blood type', () => {
     const sys = new AllergySystem(() => 0.2);
     const profile = sys.getProfile();
@@ -25,7 +25,9 @@ describe('AllergySystem & allergic reactions', () => {
       allergies: ['pine_pollen', 'latex'],
     });
 
-    expect(sys.checkPatchExposure('pine_pollen')?.reactionInjury).toBe('conjunctivitis');
+    const pollenDef = sys.checkPatchExposure('pine_pollen');
+    expect(pollenDef?.bodyInjury).toBe('allergic_rash');
+    expect(pollenDef?.faceInjury).toBe('conjunctivitis');
     expect(sys.checkPatchExposure('rust_dust')).toBeNull();
 
     expect(sys.checkItemExposure('bandage')?.id).toBe('latex');
@@ -34,7 +36,7 @@ describe('AllergySystem & allergic reactions', () => {
     expect(sys.checkItemExposure('ration_bar')).toBeNull();
   });
 
-  it('applies HP damage, stamina loss, and facial injury on allergic reaction in GameState', () => {
+  it('applies whole-body AND facial injuries plus HP/stamina loss on allergic reaction', () => {
     GameState.resetNewGame(false, () => 0.1);
     GameState.allergy.setProfile({
       patientName: 'Alex Mercer',
@@ -53,7 +55,10 @@ describe('AllergySystem & allergic reactions', () => {
     expect(react.triggered).toBe(true);
     expect(GameState.hp).toBeLessThan(hpBefore);
     expect(GameState.stamina).toBeLessThan(stBefore);
-    expect(react.injury?.type).toBe('conjunctivitis');
-    expect(react.injury?.region).toBe('face');
+    expect(react.bodyInjury?.type).toBe('allergic_rash');
+    expect(react.bodyInjury?.region).toBe('body');
+    expect(react.faceInjury?.type).toBe('conjunctivitis');
+    expect(react.faceInjury?.region).toBe('face');
+    expect(GameState.getConjunctivitisCount()).toBe(1);
   });
 });

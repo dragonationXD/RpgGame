@@ -23,11 +23,12 @@ A sudden structural collapse isolated five field workers across a rugged valley.
 
 ## 4. Injury, Allergy & Survival Mechanics
 - The player begins every expedition with a **Patient Medical & Allergy Sheet** (`M` key, auto-shown on start) listing their blood type and **3 randomized confirmed allergies** drawn from 5 valley allergens (`pine_pollen`, `rust_dust`, `toxic_spores`, `latex`, `chemical_fumes`).
-- **Allergic reactions**: Stepping into a matching allergen patch in the world OR picking up/using/equipping a linked item (e.g. `med_herb` for pollen, `scrap_metal` for rust dust, `bandage`/`work_gloves` for latex, `battery_cell` for chemical fumes) deals HP damage, drains stamina, and inflicts a facial/eye injury.
-- The player begins with `72 / 100 HP`, `100 / 100 Stamina`, and starting body & facial injuries (`shrapnel` on shoulder, `conjunctivitis` on left eye, `cavity` in mouth, and a random facial skin injury) so both views of the Doctor clinic are immediately playable.
-- **Physical labor** consumes stamina (reduced by Mechanic tool upgrades) and carries an injury risk (reduced by tool tier and equipped **Reinforced Work Gloves**).
+- **Whole-body allergic reactions**: Stepping into a matching allergen patch in the world OR picking up/using/equipping a linked item deals HP damage, drains stamina, and inflicts **BOTH a body injury** (e.g. `allergic_rash`, `burn`, `contusion`) **AND a facial/eye injury** (e.g. `conjunctivitis`, `scratch`, `face_burn`, `bruise`).
+- **Conjunctivitis vision blur**: Having active `conjunctivitis` blurs the field canvas and adds watery red peripheral irritation (keeps the Doctor clinic crisp so surgery remains playable).
+- The player begins with `72 / 100 HP`, `100 / 100 Stamina`, and starting injuries across both regions (`shrapnel` on `left_arm`, `laceration` on `chest`, `conjunctivitis` on `left_eye`, `cavity` on `mouth`).
+- **Physical labor** consumes stamina (reduced by Mechanic tool upgrades; **+35% penalty per lost arm**) and carries an injury risk (reduced by tool tier and equipped **Reinforced Work Gloves**).
 - **Environmental hazards** (pulsing steam vents and electrical sparks) deal HP damage and can inflict `burn`, `shrapnel`, or `laceration` injuries.
-- **Zero-tolerance surgery**: Making even a single wrong-tool mistake in **Dr. Clara Morales' operating room** kills Alex immediately (flatline) and restarts the expedition.
+- **Surgical consequences**: In **Dr. Clara Morales' operating room**, wrong-tool mistakes on **vital wounds** (`chest`, `rib`, facial skin) are **FATAL**; mistakes on an **eye** lose that eye (peripheral darkness), on a **tooth** lose a tooth, and on a **limb** (`left_arm`, `right_arm`, `left_leg`, `right_leg`) amputate that limb permanently (slower movement for lost legs, higher labor stamina/duration for lost arms).
 - **Emergency extraction**: If field HP drops to `0`, the squad extracts Alex back to Base Camp with `30 HP` and `50 Stamina`.
 - **Stamina regeneration**: Passive recovery occurs while standing still (faster inside Base Camp).
 

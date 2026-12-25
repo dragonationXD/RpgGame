@@ -18,6 +18,7 @@ All rules live in `src/systems/DoctorMinigameSystem.ts` (tested in `tests/doctor
 | `laceration` | `antiseptic` → `suture` → `bandage` | Must disinfect before stitching 3 nodes. |
 | `burn` | `antiseptic` → `bandage` | Disinfect and apply sterile gauze. |
 | `contusion` | `antiseptic` → `bandage` | Disinfect and wrap cleanly. |
+| `allergic_rash` | `cold_compress` → `antiseptic` | Soothes whole-body allergic hives and disinfects irritated skin. |
 
 ### Facial Wounds (Inside Face Close-Up)
 | Injury Type | Location | Required Tool Sequence |
@@ -38,15 +39,17 @@ All rules live in `src/systems/DoctorMinigameSystem.ts` (tested in `tests/doctor
 4. **`[4]` Bandage**: Hold over wound to apply sterile gauze.
 5. **`[5]` Eye Drops**: Hold over an eye with conjunctivitis to soothe inflammation.
 6. **`[6]` Dental Tool**: Hold over a tooth cavity inside the mouth to clean and seal.
-7. **`[7]` Cold Pack**: Hold over a facial burn or bruise to reduce swelling and heat.
+7. **`[7]` Cold Pack**: Hold over a facial burn, bruise, or allergic rash to reduce swelling and heat.
 
-## Zero-Tolerance Fatal Mistakes & ECG Flatline
-- The surgical tray displays the warning **`⚠ 1 MISTAKE = FATAL`**.
-- Using a **wrong instrument** on any wound (body or face) or clicking an out-of-order stitch node immediately:
-  - Sets `stability = 0` and `patientDied = true`.
-  - Triggers a **flatline** on the ECG monitor (`0 BPM`) and plays `SoundManager.flatline()`.
-  - Displays the **`PATIENT DECEASED`** overlay identifying the wrong vs. required instrument.
-  - Clicking **`Start New Expedition`** resets the run with a fresh Allergy Medical Sheet.
+## Anatomical Surgical Error Consequences
+The header warns **`⚠ VITAL=FATAL | EYE/TOOTH/LIMB=LOSS`** and each clipboard entry displays its risk tag (`[FATAL]`, `[LIMB]`, `[EYE]`, `[TOOTH]`):
+
+| Wound Location | Mistake Consequence | Gameplay Impact |
+| --- | --- | --- |
+| **Vital (`chest`, `rib`, facial skin)** | **Instant Death (Fatal)** | ECG flatlines (`0 BPM`), `PATIENT DECEASED` screen, new expedition reset. |
+| **Eye (`left_eye` / `right_eye`)** | **Permanent Eye Loss** | Patient survives; eyepatch/scar drawn on face; permanent peripheral darkness on that side (`both lost` = heavy tunnel blur). |
+| **Tooth (`cavity`)** | **Permanent Tooth Loss** | Patient survives; visible black gap appears in the mouth inside clinic view; tracked in Medical Sheet. |
+| **Limb (`left_arm`, `right_arm`, `left_leg`, `right_leg`)** | **Permanent Limb Loss** | Patient survives; amputation bandage drawn on body; **lost arm**: +35% labor stamina cost & +45% clear time; **lost leg**: 68% speed (42% if both lost). |
 
 ## Completion Rewards (Zero Mistakes)
 - Completing all body and face wounds without any error awards **Grade `S`**, restores **100% missing HP** (min 20 if damaged), restores **+60 Stamina**, and cures all treated injuries.

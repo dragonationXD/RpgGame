@@ -3,9 +3,12 @@ import type {
   AllergenId,
   DoctorMinigameResult,
   EquipSlot,
+  EyeSide,
   GameStateSnapshot,
   InjuryInstance,
   InjuryType,
+  LimbPart,
+  PermanentLosses,
   ZoneId,
 } from './types';
 import { getItemDef } from '../data/items';
@@ -15,19 +18,20 @@ import {
   tileToWorldCenter,
 } from '../data/worldMap';
 import { AllergySystem } from '../systems/AllergySystem';
-import { isFaceInjuryType } from '../systems/DoctorMinigameSystem';
+import { emptyPermanentLosses, isFaceInjuryType } from '../systems/DoctorMinigameSystem';
 import { InventorySystem } from '../systems/InventorySystem';
 import { InvestigationSystem } from '../systems/InvestigationSystem';
 import { PartySystem } from '../systems/PartySystem';
 import { PhysicalLaborSystem } from '../systems/PhysicalLaborSystem';
 
-const BODY_ZONES = [
-  'bodyZone.shoulder',
-  'bodyZone.forearm',
-  'bodyZone.chest',
-  'bodyZone.rib',
-  'bodyZone.leg',
+const BODY_LIMB_ZONES: Array<{ zoneKey: string; part: LimbPart }> = [
+  { zoneKey: 'bodyZone.left_arm', part: 'left_arm' },
+  { zoneKey: 'bodyZone.right_arm', part: 'right_arm' },
+  { zoneKey: 'bodyZone.left_leg', part: 'left_leg' },
+  { zoneKey: 'bodyZone.right_leg', part: 'right_leg' },
 ];
+
+const BODY_VITAL_ZONES = ['bodyZone.chest', 'bodyZone.rib'];
 
 const FACE_SKIN_ZONES = [
   'bodyZone.forehead',
@@ -39,9 +43,12 @@ const FACE_SKIN_ZONES = [
   'bodyZone.right_jaw',
 ];
 
-const FACE_EYE_ZONES = ['bodyZone.left_eye', 'bodyZone.right_eye'];
+const FACE_EYE_ZONES: Array<{ zoneKey: string; part: EyeSide }> = [
+  { zoneKey: 'bodyZone.left_eye', part: 'left_eye' },
+  { zoneKey: 'bodyZone.right_eye', part: 'right_eye' },
+];
 
-const MAX_BODY_INJURIES = 3;
+const MAX_BODY_INJURIES = 4;
 const MAX_FACE_INJURIES = 4;
 
 class GameStateClass {
@@ -56,6 +63,7 @@ class GameStateClass {
   inDoctorMinigame = false;
 
   injuries: InjuryInstance[] = [];
+  permanentLosses: PermanentLosses = emptyPermanentLosses();
   equipped: Partial<Record<EquipSlot, string>> = {};
   clearedObstacleIds = new Set<string>();
   collectedPickupIds = new Set<string>();
@@ -96,21 +104,17 @@ class GameStateClass {
     this.victoryShown = false;
     this.medicalSheetIntroShown = false;
     this.injuryCounter = 1;
+    this.permanentLosses = emptyPermanentLosses();
 
     // Generate the player's medical & allergy sheet for this expedition.
     this.allergy.generateProfile(rng);
 
-    // Pick a random starting facial skin condition so every run feels varied.
-    const skinOptions: InjuryType[] = ['scratch', 'face_burn', 'bruise'];
-    const randomSkinType = skinOptions[Math.floor(rng() * skinOptions.length) % skinOptions.length];
-    const randomSkinZone = FACE_SKIN_ZONES[Math.floor(rng() * FACE_SKIN_ZONES.length) % FACE_SKIN_ZONES.length];
-
-    // Starting injuries: 1 body wound + 3 facial wounds (eye, mouth, skin).
+    // Starting injuries: 1 limb wound, 1 vital chest wound, 1 eye conjunctivitis (blurred vision), 1 mouth cavity.
     this.injuries = [
-      this.createInjury('shrapnel', 1, 'bodyZone.shoulder'),
+      this.createInjury('shrapnel', 1, 'bodyZone.left_arm'),
+      this.createInjury('laceration', 1, 'bodyZone.chest'),
       this.createInjury('conjunctivitis', 1, 'bodyZone.left_eye'),
       this.createInjury('cavity', 1, 'bodyZone.mouth'),
-      this.createInjury(randomSkinType, 1, randomSkinZone),
     ];
 
     this.inventory.reset([
@@ -126,25 +130,47 @@ class GameStateClass {
     }
   }
 
+  private pickAvailableBodyZone(): string {
+    const intactLimbs = BODY_LIMB_ZONES.filter(
+      (z) => !this.permanentLosses.lostLimbs.includes(z.part),
+    );
+    const pool = [
+      ...intactLimbs.map((z) => z.zoneKey),
+      ...BODY_VITAL_ZONES,
+    ];
+    return pool[(this.injuryCounter - 2) % pool.length];
+  }
+
+  private pickAvailableEyeZone(): string | null {
+    const intactEyes = FACE_EYE_ZONES.filter(
+      (e) => !this.permanentLosses.lostEyes.includes(e.part),
+    );
+    if (intactEyes.length === 0) return null;
+    return intactEyes[(this.injuryCounter - 2) % intactEyes.length].zoneKey;
+  }
+
   private createInjury(type: InjuryType, severity: 1 | 2, zoneKey?: string): InjuryInstance {
     const id = `inj_${this.injuryCounter++}`;
     const region = isFaceInjuryType(type) ? 'face' : 'body';
     let bodyZoneKey = zoneKey;
     if (!bodyZoneKey) {
       if (type === 'conjunctivitis') {
-        bodyZoneKey = FACE_EYE_ZONES[(this.injuryCounter - 2) % FACE_EYE_ZONES.length];
+        bodyZoneKey = this.pickAvailableEyeZone() ?? 'bodyZone.left_eye';
       } else if (type === 'cavity') {
         bodyZoneKey = 'bodyZone.mouth';
       } else if (region === 'face') {
         bodyZoneKey = FACE_SKIN_ZONES[(this.injuryCounter - 2) % FACE_SKIN_ZONES.length];
       } else {
-        bodyZoneKey = BODY_ZONES[(this.injuryCounter - 2) % BODY_ZONES.length];
+        bodyZoneKey = this.pickAvailableBodyZone();
       }
     }
     return { id, type, severity, bodyZoneKey, region };
   }
 
   addInjury(type: InjuryType, severity: 1 | 2 = 1): InjuryInstance | null {
+    if (type === 'conjunctivitis' && !this.pickAvailableEyeZone()) {
+      return null;
+    }
     const region = isFaceInjuryType(type) ? 'face' : 'body';
     const regionCount = this.injuries.filter((i) => i.region === region).length;
     const cap = region === 'face' ? MAX_FACE_INJURIES : MAX_BODY_INJURIES;
@@ -159,7 +185,8 @@ class GameStateClass {
     triggered: boolean;
     damage: number;
     staminaLoss: number;
-    injury: InjuryInstance | null;
+    bodyInjury: InjuryInstance | null;
+    faceInjury: InjuryInstance | null;
     emergencyExtract: boolean;
   } {
     const def = this.allergy.checkPatchExposure(allergenId);
@@ -168,7 +195,8 @@ class GameStateClass {
         triggered: false,
         damage: 0,
         staminaLoss: 0,
-        injury: null,
+        bodyInjury: null,
+        faceInjury: null,
         emergencyExtract: false,
       };
     }
@@ -176,13 +204,20 @@ class GameStateClass {
     this.hp = Math.max(0, this.hp - def.damage);
     this.stamina = Math.max(0, this.stamina - def.staminaLoss);
 
-    let added: InjuryInstance | null = null;
-    const region = isFaceInjuryType(def.reactionInjury) ? 'face' : 'body';
-    const regionCount = this.injuries.filter((i) => i.region === region).length;
-    const cap = region === 'face' ? MAX_FACE_INJURIES : MAX_BODY_INJURIES;
-    if (regionCount < cap) {
-      added = this.createInjury(def.reactionInjury, 1);
-      this.injuries.push(added);
+    let bodyInjury: InjuryInstance | null = null;
+    const bodyCount = this.injuries.filter((i) => i.region === 'body').length;
+    if (bodyCount < MAX_BODY_INJURIES) {
+      bodyInjury = this.createInjury(def.bodyInjury, 1);
+      this.injuries.push(bodyInjury);
+    }
+
+    let faceInjury: InjuryInstance | null = null;
+    const faceCount = this.injuries.filter((i) => i.region === 'face').length;
+    const canApplyFace =
+      def.faceInjury !== 'conjunctivitis' || this.pickAvailableEyeZone() !== null;
+    if (faceCount < MAX_FACE_INJURIES && canApplyFace) {
+      faceInjury = this.createInjury(def.faceInjury, 1);
+      this.injuries.push(faceInjury);
     }
 
     const emergencyExtract = this.hp <= 0;
@@ -200,9 +235,25 @@ class GameStateClass {
       triggered: true,
       damage: def.damage,
       staminaLoss: def.staminaLoss,
-      injury: added,
+      bodyInjury,
+      faceInjury,
       emergencyExtract,
     };
+  }
+
+  getConjunctivitisCount(): number {
+    return this.injuries.filter((i) => i.type === 'conjunctivitis').length;
+  }
+
+  getMovementSpeedMultiplier(): number {
+    return this.party.getLegSpeedMultiplier(this.permanentLosses.lostLimbs);
+  }
+
+  getLaborDurationMultiplier(): number {
+    const lostArms = this.permanentLosses.lostLimbs.filter(
+      (l) => l === 'left_arm' || l === 'right_arm',
+    ).length;
+    return 1 + lostArms * 0.45;
   }
 
   damagePlayer(amount: number, injuryType?: InjuryType): { emergencyExtract: boolean; injury: InjuryInstance | null } {
@@ -329,10 +380,31 @@ class GameStateClass {
     if (!result.aborted) {
       this.hp = Math.min(this.maxHp, this.hp + result.hpRestored);
       this.stamina = Math.min(this.maxStamina, this.stamina + result.staminaRestored);
+
+      // Persist permanent losses
+      for (const eye of result.lostEyes) {
+        if (!this.permanentLosses.lostEyes.includes(eye)) {
+          this.permanentLosses.lostEyes.push(eye);
+        }
+      }
+      this.permanentLosses.lostTeeth += result.lostTeethGained;
+      for (const limb of result.lostLimbs) {
+        if (!this.permanentLosses.lostLimbs.includes(limb)) {
+          this.permanentLosses.lostLimbs.push(limb);
+        }
+      }
+
       if (result.curedInjuryIds.length > 0) {
         const curedSet = new Set(result.curedInjuryIds);
         this.injuries = this.injuries.filter((i) => !curedSet.has(i.id));
       }
+
+      // Remove any remaining injuries tied to permanently lost eyes or limbs
+      const lostZoneKeys = new Set<string>([
+        ...this.permanentLosses.lostEyes.map((e) => `bodyZone.${e}`),
+        ...this.permanentLosses.lostLimbs.map((l) => `bodyZone.${l}`),
+      ]);
+      this.injuries = this.injuries.filter((i) => !lostZoneKeys.has(i.bodyZoneKey));
     }
     EventBus.emit('state:changed');
   }
@@ -363,6 +435,12 @@ class GameStateClass {
       credits: this.credits,
       toolTier: this.party.getToolTier(),
       injuries: this.injuries.map((i) => ({ ...i })),
+      permanentLosses: {
+        lostEyes: [...this.permanentLosses.lostEyes],
+        lostTeeth: this.permanentLosses.lostTeeth,
+        lostLimbs: [...this.permanentLosses.lostLimbs],
+      },
+      conjunctivitisCount: this.getConjunctivitisCount(),
       medicalSheet: this.allergy.getProfile(),
       inventory: this.inventory.getSlots(),
       equipped: { ...this.equipped },

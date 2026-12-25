@@ -1,4 +1,4 @@
-import type { EquipSlot, InjuryType, ObstacleDef } from '../core/types';
+import type { EquipSlot, InjuryType, LimbPart, ObstacleDef } from '../core/types';
 import type { PartySystem } from './PartySystem';
 
 export interface LaborPreview {
@@ -29,10 +29,15 @@ export class PhysicalLaborSystem {
     currentStamina: number,
     party: PartySystem,
     equipped: Partial<Record<EquipSlot, string>>,
+    lostLimbs: LimbPart[] = [],
   ): LaborPreview {
     const staminaCost = Math.max(
       6,
-      Math.round(obstacle.baseStaminaCost * party.getStaminaCostMultiplier()),
+      Math.round(
+        obstacle.baseStaminaCost *
+          party.getStaminaCostMultiplier() *
+          party.getArmStaminaPenaltyMultiplier(lostLimbs),
+      ),
     );
     const injuryChance = Math.min(
       0.85,
@@ -70,8 +75,9 @@ export class PhysicalLaborSystem {
     party: PartySystem,
     equipped: Partial<Record<EquipSlot, string>>,
     rng: () => number = Math.random,
+    lostLimbs: LimbPart[] = [],
   ): LaborAttemptResult {
-    const preview = this.previewObstacle(obstacle, currentStamina, party, equipped);
+    const preview = this.previewObstacle(obstacle, currentStamina, party, equipped, lostLimbs);
     if (!preview.canClear) {
       return {
         cleared: false,

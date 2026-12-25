@@ -57,6 +57,44 @@ body {
 #game-container canvas {
   display: block;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+  transition: filter 0.35s ease;
+}
+
+#game-container.blur-mild canvas {
+  filter: blur(2.6px) saturate(1.1);
+}
+
+#game-container.blur-heavy canvas {
+  filter: blur(4.4px) saturate(1.15);
+}
+
+.vision-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 0.35s ease, background 0.35s ease;
+  opacity: 0;
+}
+
+.vision-overlay.conjunctivitis {
+  opacity: 1;
+  background: radial-gradient(circle at center, rgba(255, 220, 220, 0.04) 45%, rgba(190, 48, 48, 0.24) 100%);
+}
+
+.vision-overlay.eye-left-lost {
+  opacity: 1;
+  background: linear-gradient(90deg, rgba(4, 6, 10, 0.94) 0%, rgba(4, 6, 10, 0.85) 26%, rgba(4, 6, 10, 0.12) 48%, rgba(4, 6, 10, 0) 64%);
+}
+
+.vision-overlay.eye-right-lost {
+  opacity: 1;
+  background: linear-gradient(270deg, rgba(4, 6, 10, 0.94) 0%, rgba(4, 6, 10, 0.85) 26%, rgba(4, 6, 10, 0.12) 48%, rgba(4, 6, 10, 0) 64%);
+}
+
+.vision-overlay.eye-both-lost {
+  opacity: 1;
+  background: radial-gradient(circle at center, rgba(6, 8, 12, 0.55) 18%, rgba(4, 5, 8, 0.96) 78%);
 }
 
 #ui-root {

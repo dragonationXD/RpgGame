@@ -12,6 +12,7 @@ export type InjuryType =
   | 'laceration'
   | 'burn'
   | 'contusion'
+  | 'allergic_rash'
   | 'conjunctivitis'
   | 'scratch'
   | 'cavity'
@@ -19,6 +20,18 @@ export type InjuryType =
   | 'bruise';
 
 export type WoundRegion = 'body' | 'face';
+
+export type EyeSide = 'left_eye' | 'right_eye';
+
+export type LimbPart = 'left_arm' | 'right_arm' | 'left_leg' | 'right_leg';
+
+export type SurgicalConsequence = 'fatal' | 'lose_eye' | 'lose_tooth' | 'lose_limb';
+
+export interface PermanentLosses {
+  lostEyes: EyeSide[];
+  lostTeeth: number;
+  lostLimbs: LimbPart[];
+}
 
 export type MedicalTool =
   | 'forceps'
@@ -42,7 +55,8 @@ export interface AllergenDefinition {
   descKey: string;
   triggersKey: string;
   linkedItemIds: string[];
-  reactionInjury: InjuryType;
+  bodyInjury: InjuryType;
+  faceInjury: InjuryType;
   damage: number;
   staminaLoss: number;
   color: string;
@@ -264,6 +278,9 @@ export interface WoundState {
   type: InjuryType;
   region: WoundRegion;
   bodyZoneKey: string;
+  consequence: SurgicalConsequence;
+  targetPart?: EyeSide | LimbPart | 'tooth';
+  lost: boolean;
   x: number;
   y: number;
   steps: MedicalTool[];
@@ -283,6 +300,9 @@ export interface DoctorMinigameResult {
   patientDied: boolean;
   fatalWrongTool?: MedicalTool;
   fatalExpectedTool?: MedicalTool;
+  lostEyes: EyeSide[];
+  lostTeethGained: number;
+  lostLimbs: LimbPart[];
   grade: DoctorGrade;
   stabilityRemaining: number;
   mistakes: number;
@@ -319,6 +339,8 @@ export interface GameStateSnapshot {
   credits: number;
   toolTier: 1 | 2 | 3;
   injuries: InjuryInstance[];
+  permanentLosses: PermanentLosses;
+  conjunctivitisCount: number;
   medicalSheet: PlayerMedicalSheet;
   inventory: InventorySlot[];
   equipped: Partial<Record<EquipSlot, string>>;

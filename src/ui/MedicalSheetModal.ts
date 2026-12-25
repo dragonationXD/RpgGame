@@ -6,7 +6,9 @@ import { t } from '../i18n/I18nManager';
 
 export class MedicalSheetModal {
   render(container: HTMLElement, isIntro = false): void {
-    const sheet = GameState.allergy.getProfile();
+    const snap = GameState.getSnapshot();
+    const sheet = snap.medicalSheet;
+    const losses = snap.permanentLosses;
 
     const cardsHtml = sheet.allergies
       .map((allergenId) => {
@@ -15,7 +17,7 @@ export class MedicalSheetModal {
           <div class="card" style="border-left: 4px solid ${def.color}">
             <div class="card-title-row">
               <span class="card-title">${t(def.nameKey)}</span>
-              <span class="chip chip-injury">${t(`injury.${def.reactionInjury}`)}</span>
+              <span class="chip chip-injury">${t(`injury.${def.bodyInjury}`)} + ${t(`injury.${def.faceInjury}`)}</span>
             </div>
             <div class="card-desc">${t(def.descKey)}</div>
             <div class="card-meta">${t('sheet.triggersLabel')}: ${t(def.triggersKey)}</div>
@@ -24,9 +26,24 @@ export class MedicalSheetModal {
       })
       .join('');
 
+    const lossChips: string[] = [
+      ...losses.lostEyes.map((e) => `<span class="chip chip-deceased">− ${t(`loss.${e}`)}</span>`),
+      ...losses.lostLimbs.map((l) => `<span class="chip chip-injury">− ${t(`loss.${l}`)}</span>`),
+    ];
+    if (losses.lostTeeth > 0) {
+      lossChips.push(
+        `<span class="chip chip-missing">${t('loss.teethCount', { count: losses.lostTeeth })}</span>`,
+      );
+    }
+
+    const lossesHtml =
+      lossChips.length > 0
+        ? `<div class="injury-chips">${lossChips.join('')}</div>`
+        : `<div class="card-desc">${t('sheet.noLosses')}</div>`;
+
     container.innerHTML = `
       <div class="modal-backdrop">
-        <div class="modal-panel" style="width:min(720px,95vw)">
+        <div class="modal-panel" style="width:min(740px,95vw)">
           <div class="modal-header">
             <div class="modal-title-group">
               <h2>${t('sheet.title')}</h2>
@@ -45,6 +62,13 @@ export class MedicalSheetModal {
 
             <div class="section-label">${t('sheet.allergiesHeader')} (${sheet.allergies.length})</div>
             <div class="grid-2">${cardsHtml}</div>
+
+            <div class="section-label">${t('sheet.lossesHeader')}</div>
+            <div class="card">
+              ${lossesHtml}
+              <div class="card-meta" style="margin-top:6px">${t('sheet.visionPenaltyNote')}</div>
+              <div class="card-meta">${t('sheet.limbPenaltyNote')}</div>
+            </div>
 
             <div class="dialogue-quote deceased" style="margin-top:16px;border-left-color:#ea6161">
               ${t('sheet.warningFooter')}

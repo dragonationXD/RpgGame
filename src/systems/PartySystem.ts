@@ -1,4 +1,4 @@
-import type { EquipSlot, PartyMember, UpgradeRecipe } from '../core/types';
+import type { EquipSlot, LimbPart, PartyMember, UpgradeRecipe } from '../core/types';
 import { getItemDef } from '../data/items';
 import { PARTY_MEMBERS, TOOL_UPGRADE_RECIPES } from '../data/party';
 import type { InventorySystem } from './InventorySystem';
@@ -52,9 +52,23 @@ export class PartySystem {
     };
   }
 
-  /** Mechanic bonus: reduces stamina cost by 10% per tier above Tier 1. */
+  /** Mechanic bonus: reduces stamina cost by 12% per tier above Tier 1. */
   getStaminaCostMultiplier(): number {
     return Math.max(0.65, 1 - (this.toolTier - 1) * 0.12);
+  }
+
+  /** Each lost arm increases physical labor stamina cost by +35%. */
+  getArmStaminaPenaltyMultiplier(lostLimbs: LimbPart[] = []): number {
+    const lostArms = lostLimbs.filter((l) => l === 'left_arm' || l === 'right_arm').length;
+    return 1 + lostArms * 0.35;
+  }
+
+  /** Losing legs slows movement speed in the field. */
+  getLegSpeedMultiplier(lostLimbs: LimbPart[] = []): number {
+    const lostLegs = lostLimbs.filter((l) => l === 'left_leg' || l === 'right_leg').length;
+    if (lostLegs >= 2) return 0.42;
+    if (lostLegs === 1) return 0.68;
+    return 1;
   }
 
   /** Combines tool quality and equipped protective gear (e.g. Work Gloves). */

@@ -46,6 +46,8 @@ export class DoctorMinigameScene extends Phaser.Scene {
   private viewMode: WoundRegion = 'body';
   private bodyViewContainer!: Phaser.GameObjects.Container;
   private faceViewContainer!: Phaser.GameObjects.Container;
+  private bodyLossGraphics!: Phaser.GameObjects.Graphics;
+  private faceLossGraphics!: Phaser.GameObjects.Graphics;
   private woundVisuals: WoundVisual[] = [];
   private trayButtons = new Map<
     MedicalTool,
@@ -55,6 +57,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
   private ecgGraphics!: Phaser.GameObjects.Graphics;
   private ecgBpmText!: Phaser.GameObjects.Text;
   private ecgTime = 0;
+  private ecgSpikeTimer = 0;
 
   private stabilityFill!: Phaser.GameObjects.Rectangle;
   private stabilityText!: Phaser.GameObjects.Text;
@@ -90,12 +93,15 @@ export class DoctorMinigameScene extends Phaser.Scene {
     this.finished = false;
     this.resultContainer = null;
     this.ecgTime = 0;
+    this.ecgSpikeTimer = 0;
     this.viewMode = 'body';
 
     this.system = new DoctorMinigameSystem(
       GameState.injuries,
       GameState.hp,
       GameState.maxHp,
+      Math.random,
+      GameState.permanentLosses,
     );
 
     const { width, height } = this.scale;
@@ -121,6 +127,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
     this.setupInputs();
     this.applyViewMode('body', false);
+    this.drawPermanentLossOverlays();
     this.refreshAllTexts();
     this.refreshTrayHighlight();
 
@@ -251,7 +258,8 @@ export class DoctorMinigameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.bodyViewContainer.add([bodyImg, this.faceHitZone, this.faceHintText]);
+    this.bodyLossGraphics = this.add.graphics();
+    this.bodyViewContainer.add([bodyImg, this.bodyLossGraphics, this.faceHitZone, this.faceHintText]);
   }
 
   private buildFaceView(width: number): void {
@@ -280,7 +288,55 @@ export class DoctorMinigameScene extends Phaser.Scene {
       this.applyViewMode('body', true);
     });
 
-    this.faceViewContainer.add([faceImg, backBg, this.backBtnText]);
+    this.faceLossGraphics = this.add.graphics();
+    this.faceViewContainer.add([faceImg, this.faceLossGraphics, backBg, this.backBtnText]);
+  }
+
+  private drawPermanentLossOverlays(): void {
+    const losses = this.system.getCombinedLosses();
+
+    // Body amputation overlays aligned to patient_body scaled 1.06 centered at (640,384)
+    const bg = this.bodyLossGraphics;
+    bg.clear();
+    const drawAmputation = (x: number, y: number, w: number, h: number) => {
+      bg.fillStyle(0x203340, 0.96);
+      bg.fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      bg.fillStyle(0xe8eef5, 0.95);
+      bg.fillRoundedRect(x - w / 2 + 4, y - h / 2, w - 8, 16, 6);
+      bg.lineStyle(2, 0xea6161, 0.9);
+      bg.strokeRoundedRect(x - w / 2 + 4, y - h / 2, w - 8, 16, 6);
+    };
+
+    if (losses.lostLimbs.includes('left_arm')) drawAmputation(526, 405, 54, 150);
+    if (losses.lostLimbs.includes('right_arm')) drawAmputation(754, 405, 54, 150);
+    if (losses.lostLimbs.includes('left_leg')) drawAmputation(601, 548, 64, 118);
+    if (losses.lostLimbs.includes('right_leg')) drawAmputation(679, 548, 64, 118);
+
+    // Face overlays for lost eyes and missing teeth
+    const fg = this.faceLossGraphics;
+    fg.clear();
+    const drawLostEye = (cx: number, cy: number) => {
+      fg.fillStyle(0x131720, 0.96);
+      fg.fillEllipse(cx, cy, 74, 44);
+      fg.lineStyle(3, 0xea6161, 0.85);
+      fg.strokeEllipse(cx, cy, 74, 44);
+      fg.lineStyle(3, 0x3b2a2a, 0.95);
+      fg.beginPath();
+      fg.moveTo(cx - 24, cy - 8);
+      fg.lineTo(cx + 24, cy + 8);
+      fg.strokePath();
+    };
+    if (losses.lostEyes.includes('left_eye')) drawLostEye(574, 308);
+    if (losses.lostEyes.includes('right_eye')) drawLostEye(706, 308);
+
+    // Black tooth gaps inside open mouth (max 6 visible upper teeth)
+    const gaps = Math.min(6, losses.lostTeeth);
+    for (let i = 0; i < gaps; i += 1) {
+      const gx = 410 + 186 + i * 15;
+      const gy = 135 + 290;
+      fg.fillStyle(0x2a0f14, 0.98);
+      fg.fillRoundedRect(gx, gy, 13, 14, 2);
+    }
   }
 
   private applyViewMode(mode: WoundRegion, animate: boolean): void {
@@ -581,7 +637,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
     const tool = this.system.getSelectedTool();
     const check = this.system.validateToolOnWound(wv.wound.id, tool);
     if (!check.valid) {
-      this.handleFatalMistake(tool, check.expectedTool);
+      this.handleWoundMistake(wv, tool, check.expectedTool);
       return;
     }
 
@@ -596,13 +652,13 @@ export class DoctorMinigameScene extends Phaser.Scene {
     if (this.finished || wv.wound.treated) return;
     const tool = this.system.getSelectedTool();
     if (nodeIndex !== wv.wound.stitchNodesHit) {
-      this.handleFatalMistake(tool, 'suture');
+      this.handleWoundMistake(wv, tool, 'suture');
       return;
     }
 
     const result = this.system.hitStitchNode(wv.wound.id, tool);
     if (result.status === 'invalid') {
-      this.handleFatalMistake(tool, result.expectedTool);
+      this.handleWoundMistake(wv, tool, result.expectedTool);
       return;
     }
 
@@ -621,24 +677,69 @@ export class DoctorMinigameScene extends Phaser.Scene {
     }
   }
 
-  /** Zero-tolerance surgery rule: any wrong tool immediately kills the patient. */
-  private handleFatalMistake(wrongTool: MedicalTool, expectedTool: MedicalTool | null): void {
+  /**
+   * Context-aware surgical mistake handling:
+   * - Vital wounds (chest, rib, facial skin): fatal flatline.
+   * - Eye, tooth, or limb wounds: permanently loses that organ/limb while patient survives.
+   */
+  private handleWoundMistake(
+    wv: WoundVisual,
+    wrongTool: MedicalTool,
+    expectedTool: MedicalTool | null,
+  ): void {
     if (this.finished) return;
     this.activeHoldWound = null;
-    this.system.registerMistake(wrongTool, expectedTool);
-    SoundManager.flatline();
-    this.cameras.main.shake(320, 0.015);
-    this.cameras.main.flash(260, 220, 25, 25);
+    const outcome = this.system.registerWoundMistake(wv.wound.id, wrongTool, expectedTool);
 
-    const msg = expectedTool
-      ? t('doctor.err.wrongTool', {
-          wrong: t(`doctor.tool.${wrongTool}`),
-          tool: t(`doctor.tool.${expectedTool}`),
-        })
-      : t('doctor.err.noWound');
-    this.showFeedback(msg, '#ff8e8e');
+    if (outcome.fatal) {
+      SoundManager.flatline();
+      this.cameras.main.shake(320, 0.015);
+      this.cameras.main.flash(260, 220, 25, 25);
+      const msg = expectedTool
+        ? t('doctor.err.wrongTool', {
+            wrong: t(`doctor.tool.${wrongTool}`),
+            tool: t(`doctor.tool.${expectedTool}`),
+          })
+        : t('doctor.err.noWound');
+      this.showFeedback(msg, '#ff8e8e');
+      this.refreshAllTexts();
+      this.finishSession(false);
+      return;
+    }
+
+    // Non-fatal permanent loss (eye, tooth, or limb)
+    SoundManager.injury();
+    this.ecgSpikeTimer = 0.85;
+    this.cameras.main.shake(240, 0.012);
+    this.cameras.main.flash(220, 200, 35, 35);
+
+    const wrongLabel = t(`doctor.tool.${wrongTool}`);
+    const expectedLabel = expectedTool ? t(`doctor.tool.${expectedTool}`) : '?';
+    let msg = '';
+    if (outcome.consequence === 'lose_eye' && outcome.lostPart) {
+      msg = t('doctor.err.lostEye', {
+        wrong: wrongLabel,
+        tool: expectedLabel,
+        part: t(`loss.${outcome.lostPart}`),
+      });
+    } else if (outcome.consequence === 'lose_tooth') {
+      msg = t('doctor.err.lostTooth', {
+        wrong: wrongLabel,
+        tool: expectedLabel,
+      });
+    } else if (outcome.consequence === 'lose_limb' && outcome.lostPart) {
+      msg = t('doctor.err.lostLimb', {
+        wrong: wrongLabel,
+        tool: expectedLabel,
+        part: t(`loss.${outcome.lostPart}`),
+      });
+    }
+
+    this.drawPermanentLossOverlays();
+    this.refreshWoundVisuals();
     this.refreshAllTexts();
-    this.finishSession(false);
+    this.showFeedback(msg, '#ff9d9d');
+    this.checkCompletion();
   }
 
   private showFeedback(message: string, color: string): void {
@@ -676,6 +777,12 @@ export class DoctorMinigameScene extends Phaser.Scene {
       const radius = w.type === 'cavity' ? 24 : w.type === 'conjunctivitis' ? 32 : 34;
 
       if (w.treated) {
+        if (w.lost) {
+          wv.hitRing.setStrokeStyle(2, 0xea6161, 0.55).setFillStyle(0xea6161, 0.08);
+          wv.stitchCircles.forEach((c) => c.setVisible(false));
+          wv.stepLabel.setVisible(false);
+          continue;
+        }
         wv.hitRing.setStrokeStyle(2, 0x58cf85, 0.72).setFillStyle(0x58cf85, 0.08);
         if (w.type === 'conjunctivitis') {
           // Clean soothing white sclera highlight
@@ -732,6 +839,19 @@ export class DoctorMinigameScene extends Phaser.Scene {
         g.fillCircle(0, 0, 21);
         g.fillStyle(0x3a2c6b, 0.45);
         g.fillCircle(5, 4, 12);
+      } else if (w.type === 'allergic_rash') {
+        // Cluster of red-pink allergic hives
+        g.fillStyle(0xe85a8b, 0.52);
+        const hives = [
+          [-12, -8, 8],
+          [8, -10, 7],
+          [-2, 4, 10],
+          [14, 6, 6],
+          [-14, 10, 6],
+        ] as const;
+        for (const [hx, hy, hr] of hives) {
+          g.fillCircle(hx, hy, hr);
+        }
       } else if (w.type === 'conjunctivitis') {
         // Red inflamed veins & watery pink halo over eye
         g.fillStyle(0xe84848, 0.34);
@@ -856,9 +976,17 @@ export class DoctorMinigameScene extends Phaser.Scene {
         lines.push(`  ✓ ${t('ui.none')}`);
       } else {
         for (const w of list) {
-          const mark = w.treated ? '✓' : '•';
+          const mark = w.lost ? '✗' : w.treated ? '✓' : '•';
+          const riskTag =
+            w.consequence === 'fatal'
+              ? t('doctor.risk.fatal')
+              : w.consequence === 'lose_eye'
+                ? t('doctor.risk.eye')
+                : w.consequence === 'lose_tooth'
+                  ? t('doctor.risk.tooth')
+                  : t('doctor.risk.limb');
           const stepTool = this.system.getCurrentToolForWound(w);
-          lines.push(`${mark} ${t(`injury.${w.type}`)} (${t(w.bodyZoneKey)})`);
+          lines.push(`${mark} ${t(`injury.${w.type}`)} [${riskTag}]`);
           if (!w.treated && stepTool) {
             lines.push(`   → ${t(`doctor.tool.${stepTool}`)}`);
           }
@@ -914,7 +1042,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
     if (res.status === 'invalid') {
       this.activeHoldWound = null;
-      this.handleFatalMistake(tool, res.expectedTool);
+      this.handleWoundMistake(wv, tool, res.expectedTool);
       return;
     }
 
@@ -936,6 +1064,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
   private updateEcg(dt: number): void {
     this.ecgTime += dt;
+    this.ecgSpikeTimer = Math.max(0, this.ecgSpikeTimer - dt);
 
     const g = this.ecgGraphics;
     const left = this.scale.width - 296;
@@ -961,17 +1090,18 @@ export class DoctorMinigameScene extends Phaser.Scene {
       return;
     }
 
-    g.lineStyle(2.5, 0x58cf85, 1);
+    const stressed = this.ecgSpikeTimer > 0 || this.system.getStability() < 45;
+    g.lineStyle(2.5, stressed ? 0xea6161 : 0x58cf85, 1);
     g.beginPath();
 
-    const speed = 1.3;
+    const speed = stressed ? 2.2 : 1.3;
     for (let x = 0; x <= w; x += 3) {
       const phase = ((x / 90) - this.ecgTime * speed) % 1;
       const p = phase < 0 ? phase + 1 : phase;
       let yOffset = 0;
       if (p > 0.15 && p < 0.2) yOffset = -6;
       else if (p >= 0.22 && p < 0.25) yOffset = 10;
-      else if (p >= 0.25 && p < 0.29) yOffset = -38;
+      else if (p >= 0.25 && p < 0.29) yOffset = stressed ? -54 : -38;
       else if (p >= 0.29 && p < 0.34) yOffset = 20;
       else if (p >= 0.42 && p < 0.52) yOffset = -9;
       if (x === 0) g.moveTo(left + x, midY + yOffset);
@@ -1039,6 +1169,14 @@ export class DoctorMinigameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const lossLabels: string[] = [
+      ...result.lostEyes.map((e) => t(`loss.${e}`)),
+      ...result.lostLimbs.map((l) => t(`loss.${l}`)),
+    ];
+    if (result.lostTeethGained > 0) {
+      lossLabels.push(t('loss.teethCount', { count: result.lostTeethGained }));
+    }
+
     const bodyText = result.patientDied
       ? t('doctor.result.diedDetail', {
           wrong: result.fatalWrongTool ? t(`doctor.tool.${result.fatalWrongTool}`) : '?',
@@ -1050,6 +1188,9 @@ export class DoctorMinigameScene extends Phaser.Scene {
           t('doctor.result.hp', { hp: result.hpRestored }),
           t('doctor.result.stamina', { stamina: result.staminaRestored }),
           t('doctor.result.cured', { count: result.curedInjuryIds.length }),
+          lossLabels.length > 0
+            ? t('doctor.result.permanentLosses', { list: lossLabels.join(', ') })
+            : t('doctor.result.noLosses'),
         ].join('\n');
 
     const summary = this.add

@@ -114,10 +114,11 @@ export class InventoryModal {
                 item: def ? t(def.nameKey) : itemId,
                 allergen: t(alg.nameKey),
                 damage: alg.damage,
-                injury: t(`injury.${alg.reactionInjury}`),
+                body: t(`injury.${alg.bodyInjury}`),
+                face: t(`injury.${alg.faceInjury}`),
               }),
               kind: 'error',
-              durationMs: 4200,
+              durationMs: 4400,
             });
           }
           this.render(container);
@@ -144,10 +145,11 @@ export class InventoryModal {
                 item: def ? t(def.nameKey) : itemId,
                 allergen: t(alg.nameKey),
                 damage: alg.damage,
-                injury: t(`injury.${alg.reactionInjury}`),
+                body: t(`injury.${alg.bodyInjury}`),
+                face: t(`injury.${alg.faceInjury}`),
               }),
               kind: 'error',
-              durationMs: 4200,
+              durationMs: 4400,
             });
           }
           this.render(container);
