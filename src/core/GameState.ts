@@ -50,13 +50,15 @@ const FACE_EYE_ZONES: Array<{ zoneKey: string; part: EyeSide }> = [
 
 const MAX_BODY_INJURIES = 4;
 const MAX_FACE_INJURIES = 4;
+export const CAVITY_SUGAR_THRESHOLD = 6;
 
 class GameStateClass {
-  hp = 72;
+  hp = 100;
   maxHp = 100;
   stamina = 100;
   maxStamina = 100;
   credits = 85;
+  sugarIntake = 0;
   currentZone: ZoneId = 'base_camp';
   playerX = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).x;
   playerY = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).y;
@@ -85,13 +87,14 @@ class GameStateClass {
   }
 
   resetNewGame(emit = true, rng: () => number = Math.random): void {
-    this.hp = 72;
+    this.hp = 100;
     this.maxHp = 100;
     this.equipped = {};
     this.party.reset();
     this.maxStamina = this.party.getMaxStamina(this.equipped);
     this.stamina = this.maxStamina;
     this.credits = 85;
+    this.sugarIntake = 0;
     this.currentZone = 'base_camp';
     const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
     this.playerX = spawn.x;
@@ -109,17 +112,14 @@ class GameStateClass {
     // Generate the player's medical & allergy sheet for this expedition.
     this.allergy.generateProfile(rng);
 
-    // Starting injuries: 1 limb wound, 1 vital chest wound, 1 eye conjunctivitis (blurred vision), 1 mouth cavity.
-    this.injuries = [
-      this.createInjury('shrapnel', 1, 'bodyZone.left_arm'),
-      this.createInjury('laceration', 1, 'bodyZone.chest'),
-      this.createInjury('conjunctivitis', 1, 'bodyZone.left_eye'),
-      this.createInjury('cavity', 1, 'bodyZone.mouth'),
-    ];
+    // Start completely healthy: illnesses & injuries arise from player decisions & hazards.
+    this.injuries = [];
 
     this.inventory.reset([
       { itemId: 'bandage', quantity: 2 },
       { itemId: 'ration_bar', quantity: 2 },
+      { itemId: 'sweet_candy', quantity: 2 },
+      { itemId: 'chocolate_bar', quantity: 2 },
       { itemId: 'scrap_metal', quantity: 2 },
     ]);
 
@@ -245,6 +245,13 @@ class GameStateClass {
     return this.injuries.filter((i) => i.type === 'conjunctivitis').length;
   }
 
+  isTotallyBlind(): boolean {
+    return (
+      this.permanentLosses.lostEyes.includes('left_eye') &&
+      this.permanentLosses.lostEyes.includes('right_eye')
+    );
+  }
+
   getMovementSpeedMultiplier(): number {
     return this.party.getLegSpeedMultiplier(this.permanentLosses.lostLimbs);
   }
@@ -293,7 +300,8 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
-  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId } {
+  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId; cavityDeveloped?: boolean } {
+    const def = getItemDef(itemId);
     const stats = {
       hp: this.hp,
       maxHp: this.maxHp,
@@ -307,13 +315,27 @@ class GameStateClass {
     if (result.curedInjuryId) {
       this.injuries = this.injuries.filter((i) => i.id !== result.curedInjuryId);
     }
+
+    let cavityDeveloped = false;
+    if (def?.sugarPoints && def.sugarPoints > 0) {
+      this.sugarIntake += def.sugarPoints;
+      if (this.sugarIntake >= CAVITY_SUGAR_THRESHOLD) {
+        this.sugarIntake -= CAVITY_SUGAR_THRESHOLD;
+        const faceCount = this.injuries.filter((i) => i.region === 'face').length;
+        if (faceCount < MAX_FACE_INJURIES) {
+          this.injuries.push(this.createInjury('cavity', 1, 'bodyZone.mouth'));
+          cavityDeveloped = true;
+        }
+      }
+    }
+
     const allergen = this.allergy.checkItemExposure(itemId);
     if (allergen) {
       this.triggerAllergicReaction(allergen.id);
-      return { used: true, allergicTo: allergen.id };
+      return { used: true, allergicTo: allergen.id, cavityDeveloped };
     }
     EventBus.emit('state:changed');
-    return { used: true };
+    return { used: true, cavityDeveloped };
   }
 
   equipItem(itemId: string): { equipped: boolean; allergicTo?: AllergenId } {
@@ -441,6 +463,8 @@ class GameStateClass {
         lostLimbs: [...this.permanentLosses.lostLimbs],
       },
       conjunctivitisCount: this.getConjunctivitisCount(),
+      sugarIntake: this.sugarIntake,
+      isTotallyBlind: this.isTotallyBlind(),
       medicalSheet: this.allergy.getProfile(),
       inventory: this.inventory.getSlots(),
       equipped: { ...this.equipped },

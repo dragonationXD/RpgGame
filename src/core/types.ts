@@ -113,6 +113,7 @@ export interface ItemDefinition {
   iconColor: string;
   healHp?: number;
   restoreStamina?: number;
+  sugarPoints?: number;
   cureMinorInjury?: boolean;
   equipSlot?: EquipSlot;
   injuryRiskReduction?: number;
@@ -341,6 +342,8 @@ export interface GameStateSnapshot {
   injuries: InjuryInstance[];
   permanentLosses: PermanentLosses;
   conjunctivitisCount: number;
+  sugarIntake: number;
+  isTotallyBlind: boolean;
   medicalSheet: PlayerMedicalSheet;
   inventory: InventorySlot[];
   equipped: Partial<Record<EquipSlot, string>>;

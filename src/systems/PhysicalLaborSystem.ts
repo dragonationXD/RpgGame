@@ -16,11 +16,11 @@ export interface LaborAttemptResult {
   loot: Array<{ itemId: string; quantity: number }>;
 }
 
-const OBSTACLE_INJURY_MAP: Record<ObstacleDef['kind'], InjuryType> = {
-  rubble: 'shrapnel',
-  log: 'contusion',
-  gate: 'laceration',
-  boulder: 'contusion',
+const OBSTACLE_INJURY_POOL: Record<ObstacleDef['kind'], InjuryType[]> = {
+  rubble: ['shrapnel', 'conjunctivitis', 'scratch'],
+  log: ['contusion', 'bruise', 'scratch'],
+  gate: ['laceration', 'scratch'],
+  boulder: ['contusion', 'bruise'],
 };
 
 export class PhysicalLaborSystem {
@@ -89,10 +89,12 @@ export class PhysicalLaborSystem {
     }
 
     const gotInjured = rng() < preview.injuryChance;
+    const pool = OBSTACLE_INJURY_POOL[obstacle.kind];
+    const picked = pool[Math.floor(rng() * pool.length) % pool.length];
     return {
       cleared: true,
       staminaSpent: preview.staminaCost,
-      injurySustained: gotInjured ? OBSTACLE_INJURY_MAP[obstacle.kind] : null,
+      injurySustained: gotInjured ? picked : null,
       loot: obstacle.loot.map((l) => ({ ...l })),
     };
   }

@@ -47,7 +47,7 @@ The header warns **`⚠ VITAL=FATAL | EYE/TOOTH/LIMB=LOSS`** and each clipboard 
 | Wound Location | Mistake Consequence | Gameplay Impact |
 | --- | --- | --- |
 | **Vital (`chest`, `rib`, facial skin)** | **Instant Death (Fatal)** | ECG flatlines (`0 BPM`), `PATIENT DECEASED` screen, new expedition reset. |
-| **Eye (`left_eye` / `right_eye`)** | **Permanent Eye Loss** | Patient survives; eyepatch/scar drawn on face; permanent peripheral darkness on that side (`both lost` = heavy tunnel blur). |
+| **Eye (`left_eye` / `right_eye`)** | **Permanent Eye Loss** | Patient survives; eyepatch/scar drawn on face; permanent peripheral darkness on that side (**both lost = pitch-black total blindness & blinded minimap**). |
 | **Tooth (`cavity`)** | **Permanent Tooth Loss** | Patient survives; visible black gap appears in the mouth inside clinic view; tracked in Medical Sheet. |
 | **Limb (`left_arm`, `right_arm`, `left_leg`, `right_leg`)** | **Permanent Limb Loss** | Patient survives; amputation bandage drawn on body; **lost arm**: +35% labor stamina cost & +45% clear time; **lost leg**: 68% speed (42% if both lost). |
 

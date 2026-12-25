@@ -152,4 +152,23 @@ describe('DoctorMinigameSystem', () => {
     expect(failResult.hpRestored).toBe(0);
     expect(failResult.curedInjuryIds).toEqual([]);
   });
+
+  it('causes total blindness when both eyes are lost', () => {
+    const sys = new DoctorMinigameSystem(
+      [
+        { id: 'e1', type: 'conjunctivitis', severity: 1, bodyZoneKey: 'bodyZone.left_eye', region: 'face' },
+        { id: 'e2', type: 'conjunctivitis', severity: 1, bodyZoneKey: 'bodyZone.right_eye', region: 'face' },
+      ],
+      90,
+      100,
+    );
+    expect(sys.registerWoundMistake('wound_1', 'forceps', 'eyedrops').lostPart).toBe('left_eye');
+    expect(sys.registerWoundMistake('wound_2', 'forceps', 'eyedrops').lostPart).toBe('right_eye');
+    expect(sys.isDead()).toBe(false);
+
+    GameState.resetNewGame(false);
+    GameState.applyDoctorResult(sys.buildResult(false));
+    expect(GameState.isTotallyBlind()).toBe(true);
+    expect(GameState.getSnapshot().isTotallyBlind).toBe(true);
+  });
 });

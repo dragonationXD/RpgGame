@@ -67,7 +67,9 @@ export class MedicalSheetModal {
             <div class="card">
               ${lossesHtml}
               <div class="card-meta" style="margin-top:6px">${t('sheet.visionPenaltyNote')}</div>
+              <div class="card-meta">${t('sheet.blindnessNote')}</div>
               <div class="card-meta">${t('sheet.limbPenaltyNote')}</div>
+              <div class="card-meta">${t('sheet.sugarNote')}</div>
             </div>
 
             <div class="dialogue-quote deceased" style="margin-top:16px;border-left-color:#ea6161">

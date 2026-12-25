@@ -263,12 +263,14 @@ export const WORLD_PICKUPS: WorldPickupDef[] = [
   { id: 'pk_camp_2', itemId: 'ration_bar', quantity: 1, tileX: 35, tileY: 22, spriteKey: 'pickup_med' },
   { id: 'pk_camp_3', itemId: 'bandage', quantity: 1, tileX: 27, tileY: 27, spriteKey: 'pickup_med' },
   { id: 'pk_camp_4', itemId: 'med_herb', quantity: 2, tileX: 21, tileY: 23, spriteKey: 'pickup_generic' },
+  { id: 'pk_camp_sweet', itemId: 'sweet_candy', quantity: 2, tileX: 28, tileY: 24, spriteKey: 'pickup_generic' },
 
   // Sunken Highway (NW)
   { id: 'pk_hw_1', itemId: 'scrap_metal', quantity: 2, tileX: 19, tileY: 15, spriteKey: 'pickup_scrap' },
   { id: 'pk_hw_2', itemId: 'battery_cell', quantity: 1, tileX: 12, tileY: 8, spriteKey: 'pickup_scrap' },
   { id: 'pk_hw_3', itemId: 'silver_watch', quantity: 1, tileX: 6, tileY: 12, spriteKey: 'pickup_relic' },
   { id: 'pk_hw_4', itemId: 'energy_tonic', quantity: 1, tileX: 16, tileY: 6, spriteKey: 'pickup_med' },
+  { id: 'pk_hw_sweet', itemId: 'chocolate_bar', quantity: 1, tileX: 15, tileY: 11, spriteKey: 'pickup_generic' },
 
   // Rusted Foundry (NE)
   { id: 'pk_fd_1', itemId: 'scrap_metal', quantity: 3, tileX: 39, tileY: 15, spriteKey: 'pickup_scrap' },
@@ -281,6 +283,7 @@ export const WORLD_PICKUPS: WorldPickupDef[] = [
   { id: 'pk_wp_2', itemId: 'med_herb', quantity: 3, tileX: 11, tileY: 29, spriteKey: 'pickup_generic' },
   { id: 'pk_wp_3', itemId: 'old_compass', quantity: 1, tileX: 6, tileY: 39, spriteKey: 'pickup_relic' },
   { id: 'pk_wp_4', itemId: 'ration_bar', quantity: 2, tileX: 14, tileY: 39, spriteKey: 'pickup_med' },
+  { id: 'pk_wp_sweet', itemId: 'energy_soda', quantity: 1, tileX: 18, tileY: 33, spriteKey: 'pickup_generic' },
 
   // Dead Signal Ridge (SE)
   { id: 'pk_ds_1', itemId: 'scrap_metal', quantity: 2, tileX: 39, tileY: 31, spriteKey: 'pickup_scrap' },

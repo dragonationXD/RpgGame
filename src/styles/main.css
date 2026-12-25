@@ -68,6 +68,11 @@ body {
   filter: blur(4.4px) saturate(1.15);
 }
 
+#game-container.blind-total canvas {
+  filter: brightness(0);
+  opacity: 0;
+}
+
 .vision-overlay {
   position: fixed;
   inset: 0;
@@ -75,6 +80,11 @@ body {
   z-index: 12;
   transition: opacity 0.35s ease, background 0.35s ease;
   opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .vision-overlay.conjunctivitis {
@@ -94,7 +104,21 @@ body {
 
 .vision-overlay.eye-both-lost {
   opacity: 1;
-  background: radial-gradient(circle at center, rgba(6, 8, 12, 0.55) 18%, rgba(4, 5, 8, 0.96) 78%);
+  background: #000000;
+}
+
+.blind-banner {
+  color: rgba(235, 110, 110, 0.82);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.blind-sub {
+  margin-top: 8px;
+  color: rgba(190, 198, 208, 0.65);
+  font-size: 13px;
 }
 
 #ui-root {

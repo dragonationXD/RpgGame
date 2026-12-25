@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CAVITY_SUGAR_THRESHOLD, GameState } from '../src/core/GameState';
 import type { EquipSlot, InjuryInstance } from '../src/core/types';
 import { InventorySystem } from '../src/systems/InventorySystem';
 
@@ -50,5 +51,29 @@ describe('InventorySystem', () => {
     expect(res.equipped).toBe(true);
     expect(res.slot).toBe('hands');
     expect(equipped.hands).toBe('work_gloves');
+  });
+
+  it('starts completely healthy and develops cavities only after eating too many sweets', () => {
+    GameState.resetNewGame(false);
+    expect(GameState.hp).toBe(100);
+    expect(GameState.injuries).toHaveLength(0);
+    expect(GameState.sugarIntake).toBe(0);
+    expect(GameState.isTotallyBlind()).toBe(false);
+
+    // Savory rations never cause cavities
+    expect(GameState.useItem('ration_bar').cavityDeveloped).toBe(false);
+    expect(GameState.injuries).toHaveLength(0);
+
+    // Eating sugary snacks crosses CAVITY_SUGAR_THRESHOLD and causes a cavity
+    expect(CAVITY_SUGAR_THRESHOLD).toBe(6);
+    const firstSweet = GameState.useItem('chocolate_bar'); // +3 sugar
+    expect(firstSweet.used).toBe(true);
+    expect(firstSweet.cavityDeveloped).toBe(false);
+    expect(GameState.sugarIntake).toBe(3);
+
+    const secondSweet = GameState.useItem('chocolate_bar'); // +3 sugar -> cavity!
+    expect(secondSweet.used).toBe(true);
+    expect(secondSweet.cavityDeveloped).toBe(true);
+    expect(GameState.injuries.some((i) => i.type === 'cavity' && i.bodyZoneKey === 'bodyZone.mouth')).toBe(true);
   });
 });

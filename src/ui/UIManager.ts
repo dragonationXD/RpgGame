@@ -50,9 +50,10 @@ export class UIManager {
   private syncVisionEffects(): void {
     const activeInField = this.worldStarted && !GameState.inDoctorMinigame;
     if (this.gameContainer) {
-      this.gameContainer.classList.remove('blur-mild', 'blur-heavy');
+      this.gameContainer.classList.remove('blur-mild', 'blur-heavy', 'blind-total');
     }
     this.visionOverlay.className = 'vision-overlay';
+    this.visionOverlay.innerHTML = '';
 
     if (!activeInField) return;
 
@@ -61,9 +62,13 @@ export class UIManager {
     const lostRight = snap.permanentLosses.lostEyes.includes('right_eye');
     const hasConjunctivitis = snap.conjunctivitisCount > 0;
 
-    if (lostLeft && lostRight) {
-      this.gameContainer?.classList.add('blur-heavy');
+    if (snap.isTotallyBlind) {
+      this.gameContainer?.classList.add('blind-total');
       this.visionOverlay.classList.add('eye-both-lost');
+      this.visionOverlay.innerHTML = `
+        <div class="blind-banner">${t('vision.blindTitle')}</div>
+        <div class="blind-sub">${t('vision.blindSub')}</div>
+      `;
       return;
     }
 
@@ -123,6 +128,7 @@ export class UIManager {
 
     EventBus.on('locale:changed', () => {
       this.hud.render();
+      this.syncVisionEffects();
       if (this.currentModal.type !== 'none') {
         this.renderCurrentModal();
       }

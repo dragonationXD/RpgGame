@@ -106,6 +106,14 @@ export class InventoryModal {
             message: t('toast.usedItem', { item: def ? t(def.nameKey) : itemId }),
             kind: 'success',
           });
+          if (res.cavityDeveloped) {
+            SoundManager.injury();
+            EventBus.emit('toast:show', {
+              message: t('toast.sugarCavity'),
+              kind: 'warn',
+              durationMs: 4200,
+            });
+          }
           if (res.allergicTo) {
             const alg = getAllergenDef(res.allergicTo);
             SoundManager.allergyAlert();

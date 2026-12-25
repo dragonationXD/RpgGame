@@ -37,8 +37,9 @@ export class HudView {
             .join('')
         : `<span class="chip chip-healthy">${t('ui.healthy')}</span>`;
 
-    const visionBadge =
-      snap.conjunctivitisCount > 0
+    const visionBadge = snap.isTotallyBlind
+      ? `<span class="chip chip-injury">${t('hud.totalBlindness')}</span>`
+      : snap.conjunctivitisCount > 0
         ? `<span class="chip chip-missing">${t('hud.blurredVision')}</span>`
         : '';
 
@@ -152,6 +153,21 @@ export class HudView {
     const sx = w / MAP_WIDTH;
     const sy = h / MAP_HEIGHT;
 
+    const snap = GameState.getSnapshot();
+    if (snap.isTotallyBlind) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(234,97,97,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 18, h / 2 - 18);
+      ctx.lineTo(w / 2 + 18, h / 2 + 18);
+      ctx.moveTo(w / 2 + 18, h / 2 - 18);
+      ctx.lineTo(w / 2 - 18, h / 2 + 18);
+      ctx.stroke();
+      return;
+    }
+
     ctx.fillStyle = '#18242e';
     ctx.fillRect(0, 0, w, h);
 
@@ -177,7 +193,6 @@ export class HudView {
     }
 
     // Draw missing person markers if revealed or resolved
-    const snap = GameState.getSnapshot();
     for (const rec of snap.missingPersons) {
       if (rec.status === 'rescued') {
         ctx.fillStyle = '#58cf85';
