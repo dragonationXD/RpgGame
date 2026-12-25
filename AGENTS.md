@@ -123,3 +123,4 @@ f:\RPG_Game
 2. `npm.cmd test` passes all unit tests (including EN/ES key parity).
 3. `npm.cmd run build` exits `0` and generates `dist/`.
 4. Keep `docs/` and `AGENTS.md` updated whenever architecture, controls, or systems change.
+5. **Commit changes**: After verifying everything passes, stage the relevant changes and create a Git commit with a clear, concise **English** commit message (do NOT push to a remote unless the user explicitly asks).
