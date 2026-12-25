@@ -357,16 +357,128 @@ export interface GameStateSnapshot {
   collectedPickupIds: string[];
   discoveredCluePersonIds: string[];
   purchasedIntelIds: string[];
+  defeatedEnemyIds: string[];
   expeditionComplete: boolean;
   rescuedCount: number;
   recoveredCount: number;
   resolvedCount: number;
   totalPersons: number;
   inDoctorMinigame: boolean;
+  inCombat: boolean;
 }
 
 export interface ToastPayload {
   message: string;
   kind?: 'info' | 'success' | 'warn' | 'error';
   durationMs?: number;
+}
+
+// --- Mortal Kombat-Inspired Fighting System Types ---
+
+export type FighterId = 'alex' | 'scorch' | 'frostbite' | 'volt' | 'ironjaw' | 'shade';
+
+export type EnemyFighterId = Exclude<FighterId, 'alex'>;
+
+export type CombatMode = 'rpg' | 'arena';
+
+export type CombatHitLevel = 'high' | 'mid' | 'low' | 'overhead';
+
+export type CombatMoveId =
+  | 'high_punch'
+  | 'low_punch'
+  | 'uppercut'
+  | 'high_kick'
+  | 'low_kick'
+  | 'sweep'
+  | 'jump_kick'
+  | 'special_proj'
+  | 'special_pull'
+  | 'special_dash'
+  | 'special_freeze'
+  | 'special_bolt'
+  | 'special_shadow'
+  | 'xray'
+  | 'fatality';
+
+export type CombatActionState =
+  | 'idle'
+  | 'walk'
+  | 'crouch'
+  | 'jump'
+  | 'block'
+  | 'crouch_block'
+  | 'attack'
+  | 'hitstun'
+  | 'blockstun'
+  | 'frozen'
+  | 'knockdown'
+  | 'dizzy'
+  | 'victory'
+  | 'defeated'
+  | 'fatality';
+
+export type CombatPhase =
+  | 'intro'
+  | 'fighting'
+  | 'round_over'
+  | 'finish_him'
+  | 'fatality_anim'
+  | 'match_over';
+
+export interface CombatFighterColors {
+  primary: string;
+  secondary: string;
+  accent: string;
+  skin: string;
+  mask: string;
+  energy: string;
+}
+
+export interface CombatFighterDef {
+  id: FighterId;
+  nameKey: string;
+  titleKey: string;
+  quoteKey: string;
+  maxHp: number;
+  speed: number;
+  powerMultiplier: number;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  specialMove: CombatMoveId;
+  signatureMove: CombatMoveId;
+  colors: CombatFighterColors;
+  spriteKey: string;
+}
+
+export interface WorldEnemyDef {
+  id: EnemyFighterId;
+  zoneId: ZoneId;
+  tileX: number;
+  tileY: number;
+  patrolRadiusPx: number;
+  rewardCredits: number;
+  loot: Array<{ itemId: string; quantity: number }>;
+}
+
+export interface CombatLaunchData {
+  mode: CombatMode;
+  enemyId: EnemyFighterId;
+  zoneId: ZoneId;
+  allowSelect?: boolean;
+}
+
+export interface CombatResult {
+  mode: CombatMode;
+  enemyId: EnemyFighterId;
+  won: boolean;
+  fled: boolean;
+  playerRounds: number;
+  enemyRounds: number;
+  flawlessVictory: boolean;
+  performedFatality: boolean;
+  performedMercy: boolean;
+  maxCombo: number;
+  playerHpRatio: number;
+  injuriesSustained: InjuryType[];
+  rewardCredits: number;
+  rewardLoot: Array<{ itemId: string; quantity: number }>;
 }

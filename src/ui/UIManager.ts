@@ -48,7 +48,8 @@ export class UIManager {
    * only during field exploration (keeps the Doctor's surgical view crystal clear).
    */
   private syncVisionEffects(): void {
-    const activeInField = this.worldStarted && !GameState.inDoctorMinigame;
+    const activeInField =
+      this.worldStarted && !GameState.inDoctorMinigame && !GameState.inCombat;
     if (this.gameContainer) {
       this.gameContainer.classList.remove('blur-mild', 'blur-heavy', 'blind-total');
     }
@@ -90,12 +91,13 @@ export class UIManager {
   private bindEvents(): void {
     EventBus.on('world:started', () => {
       this.worldStarted = true;
-      this.hud.setVisible(!GameState.inDoctorMinigame);
+      this.hud.setVisible(!GameState.inDoctorMinigame && !GameState.inCombat);
       this.syncVisionEffects();
     });
 
     EventBus.on('state:changed', () => {
-      const showHud = this.worldStarted && !GameState.inDoctorMinigame;
+      const showHud =
+        this.worldStarted && !GameState.inDoctorMinigame && !GameState.inCombat;
       this.hud.setVisible(showHud);
       this.syncVisionEffects();
     });
@@ -106,6 +108,18 @@ export class UIManager {
     });
 
     EventBus.on('doctor:complete', () => {
+      if (this.worldStarted) {
+        this.hud.setVisible(true);
+      }
+      this.syncVisionEffects();
+    });
+
+    EventBus.on('combat:start', () => {
+      this.hud.setVisible(false);
+      this.syncVisionEffects();
+    });
+
+    EventBus.on('combat:complete', () => {
       if (this.worldStarted) {
         this.hud.setVisible(true);
       }
@@ -175,7 +189,7 @@ export class UIManager {
   /** Centralized global hotkey handler preventing duplicate listeners or key conflicts. */
   private bindGlobalHotkeys(): void {
     window.addEventListener('keydown', (event) => {
-      if (!this.worldStarted || GameState.inDoctorMinigame) return;
+      if (!this.worldStarted || GameState.inDoctorMinigame || GameState.inCombat) return;
       if (event.repeat) return;
 
       const key = event.key.toLowerCase();

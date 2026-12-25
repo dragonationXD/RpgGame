@@ -8,6 +8,7 @@ import type {
   ZoneId,
 } from '../core/types';
 import { MISSING_PERSONS } from './missingPersons';
+import { WORLD_ENEMIES } from './enemies';
 
 export const MAP_WIDTH = 60;
 export const MAP_HEIGHT = 45;
@@ -434,6 +435,7 @@ export function buildWorldTileGrid(): TileType[][] {
   for (const clue of CLUE_NODES) forceWalkable(clue.tileX, clue.tileY);
   for (const person of MISSING_PERSONS) forceWalkable(person.tileX, person.tileY);
   for (const patch of WORLD_ALLERGEN_PATCHES) forceWalkable(patch.tileX, patch.tileY);
+  for (const enemy of WORLD_ENEMIES) forceWalkable(enemy.tileX, enemy.tileY);
 
   return grid;
 }

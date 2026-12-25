@@ -1,4 +1,6 @@
 import type {
+  CombatLaunchData,
+  CombatResult,
   DoctorMinigameResult,
   Locale,
   ModalState,
@@ -14,6 +16,8 @@ export interface GameEventMap {
   'modal:close': void;
   'doctor:start': void;
   'doctor:complete': DoctorMinigameResult;
+  'combat:start': CombatLaunchData;
+  'combat:complete': CombatResult;
   'world:prompt': { pickup: PromptTarget | null; interact: PromptTarget | null };
   'player:damaged': { amount: number; injuryKey?: string };
   'obstacle:cleared': { obstacleId: string };

@@ -9,9 +9,11 @@ import type {
   HazardDef,
   NpcDefinition,
   ObstacleDef,
+  WorldEnemyDef,
   WorldPickupDef,
 } from '../core/types';
 import { getAllergenDef } from '../data/allergies';
+import { getFighterDef, WORLD_ENEMIES } from '../data/enemies';
 import { getItemDef } from '../data/items';
 import { NPCS } from '../data/npcs';
 import {
@@ -74,6 +76,17 @@ interface WorldAllergenVisual {
   label: Phaser.GameObjects.Text;
 }
 
+interface WorldEnemySprite {
+  def: WorldEnemyDef;
+  sprite: Phaser.GameObjects.Image;
+  ring: Phaser.GameObjects.Arc;
+  label: Phaser.GameObjects.Text;
+  roleLabel: Phaser.GameObjects.Text;
+  homeX: number;
+  homeY: number;
+  phase: number;
+}
+
 export class WorldScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private solidWalls!: Phaser.Physics.Arcade.StaticGroup;
@@ -99,6 +112,7 @@ export class WorldScene extends Phaser.Scene {
   private clueSprites: WorldClueSprite[] = [];
   private hazardVisuals: WorldHazardVisual[] = [];
   private allergenVisuals: WorldAllergenVisual[] = [];
+  private enemySprites: WorldEnemySprite[] = [];
 
   private promptContainer!: Phaser.GameObjects.Container;
   private promptBg!: Phaser.GameObjects.Rectangle;
@@ -121,9 +135,11 @@ export class WorldScene extends Phaser.Scene {
     | { kind: 'npc'; item: WorldNpcSprite }
     | { kind: 'person'; personId: string; x: number; y: number; name: string }
     | { kind: 'clue'; item: WorldClueSprite }
+    | { kind: 'enemy'; item: WorldEnemySprite }
     | null = null;
 
   private modalBlocked = false;
+  private combatCooldownUntil = 0;
   private lastHazardHitTime = 0;
   private lastAllergyHitTime = 0;
   private stateEmitTimer = 0;
@@ -141,8 +157,10 @@ export class WorldScene extends Phaser.Scene {
     this.clueSprites = [];
     this.hazardVisuals = [];
     this.allergenVisuals = [];
+    this.enemySprites = [];
     this.clearingObstacle = null;
     this.modalBlocked = false;
+    this.combatCooldownUntil = 0;
 
     this.physics.world.setBounds(0, 0, WORLD_WIDTH_PX, WORLD_HEIGHT_PX);
 
@@ -154,6 +172,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildObstacles();
     this.buildHazards();
     this.buildAllergenPatches();
+    this.buildEnemies();
     this.buildMissingPersons();
     this.buildPlayer();
     this.buildWorldPrompts();
@@ -366,6 +385,54 @@ export class WorldScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(4);
       this.allergenVisuals.push({ def, sprite, label });
+    }
+  }
+
+  private buildEnemies(): void {
+    for (const def of WORLD_ENEMIES) {
+      if (GameState.defeatedEnemyIds.has(def.id)) continue;
+      const fighterDef = getFighterDef(def.id);
+      const pos = tileToWorldCenter(def.tileX, def.tileY);
+
+      const ring = this.add
+        .circle(pos.x, pos.y + 8, 22, 0xef4444, 0.16)
+        .setStrokeStyle(2, 0xef4444, 0.72)
+        .setDepth(3);
+      const sprite = this.add
+        .image(pos.x, pos.y, fighterDef.spriteKey)
+        .setDepth(5);
+      const label = this.add
+        .text(pos.x, pos.y - 34, t(fighterDef.nameKey).toUpperCase(), {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          backgroundColor: 'rgba(69, 10, 10, 0.85)',
+          padding: { x: 5, y: 2 },
+        })
+        .setOrigin(0.5)
+        .setDepth(9);
+      const roleLabel = this.add
+        .text(pos.x, pos.y + 26, `⚔ ${t(fighterDef.titleKey)}`, {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '10px',
+          color: '#fca5a5',
+          backgroundColor: 'rgba(10, 16, 24, 0.7)',
+          padding: { x: 4, y: 1 },
+        })
+        .setOrigin(0.5)
+        .setDepth(9);
+
+      this.enemySprites.push({
+        def,
+        sprite,
+        ring,
+        label,
+        roleLabel,
+        homeX: pos.x,
+        homeY: pos.y,
+        phase: Math.random() * Math.PI * 2,
+      });
     }
   }
 
@@ -587,6 +654,65 @@ export class WorldScene extends Phaser.Scene {
     );
 
     this.unsubs.push(
+      EventBus.on('combat:start', (data) => {
+        if (GameState.inCombat) return;
+        this.modalBlocked = true;
+        this.clearingObstacle = null;
+        this.hideLaborBar();
+        (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+        GameState.inCombat = true;
+        EventBus.emit('state:changed');
+        this.scene.pause('WorldScene');
+        this.scene.launch('CombatScene', data);
+      }),
+    );
+
+    this.unsubs.push(
+      EventBus.on('combat:complete', (result) => {
+        const { emergencyExtract } = GameState.applyCombatResult(result);
+        this.combatCooldownUntil = this.time.now + 2600;
+        this.modalBlocked = false;
+        this.scene.resume('WorldScene');
+
+        const fighterName = t(getFighterDef(result.enemyId).nameKey);
+        if (result.won) {
+          const idx = this.enemySprites.findIndex((e) => e.def.id === result.enemyId);
+          if (idx >= 0) {
+            const e = this.enemySprites[idx];
+            e.sprite.destroy();
+            e.ring.destroy();
+            e.label.destroy();
+            e.roleLabel.destroy();
+            this.enemySprites.splice(idx, 1);
+          }
+          SoundManager.rescue();
+          const key = result.performedFatality ? 'toast.combatWinFatality' : 'toast.combatWin';
+          EventBus.emit('toast:show', {
+            message: t(key, {
+              name: fighterName,
+              credits: result.rewardCredits,
+            }),
+            kind: 'success',
+            durationMs: 4400,
+          });
+        } else if (emergencyExtract) {
+          this.player.setPosition(GameState.playerX, GameState.playerY);
+          EventBus.emit('toast:show', {
+            message: t('toast.combatDefeat', { name: fighterName }),
+            kind: 'error',
+            durationMs: 4600,
+          });
+        } else if (result.fled) {
+          EventBus.emit('toast:show', {
+            message: t('toast.combatRetreat', { name: fighterName }),
+            kind: 'warn',
+            durationMs: 3600,
+          });
+        }
+      }),
+    );
+
+    this.unsubs.push(
       EventBus.on('game:restart', () => {
         GameState.resetNewGame(true);
         this.scene.restart();
@@ -600,6 +726,11 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const alg of this.allergenVisuals) {
       alg.label.setText(t(getAllergenDef(alg.def.allergenId).nameKey));
+    }
+    for (const en of this.enemySprites) {
+      const fDef = getFighterDef(en.def.id);
+      en.label.setText(t(fDef.nameKey).toUpperCase());
+      en.roleLabel.setText(`⚔ ${t(fDef.titleKey)}`);
     }
     this.children.each((child) => {
       const zoneKey = child.getData('zoneKey') as string | undefined;
@@ -631,12 +762,13 @@ export class WorldScene extends Phaser.Scene {
     const dt = delta / 1000;
     this.updateHazards(time);
 
-    if (this.modalBlocked || GameState.inDoctorMinigame) {
+    if (this.modalBlocked || GameState.inDoctorMinigame || GameState.inCombat) {
       this.promptContainer.setVisible(false);
       return;
     }
 
     this.updateMovement(dt);
+    this.updateEnemies(time, dt);
     this.updateAllergenExposure(time);
     this.updateLaborProgress(dt);
     this.updateProximityTargets();
@@ -688,6 +820,32 @@ export class WorldScene extends Phaser.Scene {
       this.player.setRotation(0);
       const regen = GameState.currentZone === 'base_camp' ? 24 : 9;
       GameState.restoreStaminaPassive(regen * dt);
+    }
+  }
+
+  private updateEnemies(time: number, dt: number): void {
+    for (const en of this.enemySprites) {
+      en.phase += dt * 1.15;
+      const nx = en.homeX + Math.sin(en.phase) * en.def.patrolRadiusPx;
+      const ny = en.homeY + Math.cos(en.phase * 0.65) * 14;
+      en.sprite.setFlipX(Math.cos(en.phase) < 0);
+      en.sprite.setPosition(nx, ny);
+      en.ring.setPosition(nx, ny + 8);
+      en.ring.setScale(0.95 + Math.sin(time * 0.008) * 0.14);
+      en.label.setPosition(nx, ny - 34);
+      en.roleLabel.setPosition(nx, ny + 26);
+
+      if (time >= this.combatCooldownUntil) {
+        const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, nx, ny);
+        if (dist < 46) {
+          EventBus.emit('combat:start', {
+            mode: 'rpg',
+            enemyId: en.def.id,
+            zoneId: en.def.zoneId,
+          });
+          return;
+        }
+      }
     }
   }
 
@@ -854,6 +1012,14 @@ export class WorldScene extends Phaser.Scene {
         bestI = { kind: 'clue', item: cl };
       }
     }
+
+    for (const en of this.enemySprites) {
+      const d = Phaser.Math.Distance.Between(px, py, en.sprite.x, en.sprite.y);
+      if (d < 98 && d < bestIDist) {
+        bestIDist = d;
+        bestI = { kind: 'enemy', item: en };
+      }
+    }
     this.currentITarget = bestI;
 
     // Display floating world prompt above closest target
@@ -895,6 +1061,13 @@ export class WorldScene extends Phaser.Scene {
           bestI.x,
           bestI.y - 52,
           `[I] ${t('prompt.interactPerson', { name: bestI.name })}`,
+        );
+      } else if (bestI.kind === 'enemy') {
+        const fDef = getFighterDef(bestI.item.def.id);
+        this.showPrompt(
+          bestI.item.sprite.x,
+          bestI.item.sprite.y - 54,
+          `[I] ${t('prompt.challengeEnemy', { name: t(fDef.nameKey) })}`,
         );
       } else {
         this.showPrompt(
@@ -1091,6 +1264,15 @@ export class WorldScene extends Phaser.Scene {
 
     if (target.kind === 'person') {
       EventBus.emit('modal:open', { type: 'person', personId: target.personId });
+      return;
+    }
+
+    if (target.kind === 'enemy') {
+      EventBus.emit('combat:start', {
+        mode: 'rpg',
+        enemyId: target.item.def.id,
+        zoneId: target.item.def.zoneId,
+      });
       return;
     }
 

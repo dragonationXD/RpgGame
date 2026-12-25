@@ -328,6 +328,42 @@ export const TextureGenerator = {
       ctx.fill();
     });
 
+    // Patrolling Wasteland Fighters (Mortal Kombat-inspired rivals)
+    const enemySpecs: Array<{
+      key: string;
+      coat: string;
+      accent: string;
+      hair: string;
+      skin: string;
+      eyeGlow?: string;
+    }> = [
+      { key: 'enemy_scorch', coat: '#1a1c24', accent: '#f5c542', hair: '#f5c542', skin: '#e0b08a', eyeGlow: '#ff9d2e' },
+      { key: 'enemy_frostbite', coat: '#132038', accent: '#38bdf8', hair: '#0ea5e9', skin: '#d9c3b8', eyeGlow: '#a5f3fc' },
+      { key: 'enemy_volt', coat: '#dce4ee', accent: '#38e8ff', hair: '#1e3a5f', skin: '#e3bfa0', eyeGlow: '#66e3ff' },
+      { key: 'enemy_ironjaw', coat: '#262b33', accent: '#e84c4c', hair: '#3b424c', skin: '#c99778', eyeGlow: '#ff5252' },
+      { key: 'enemy_shade', coat: '#12131c', accent: '#9d6de8', hair: '#181826', skin: '#8b7fa3', eyeGlow: '#d8b4fe' },
+    ];
+    for (const spec of enemySpecs) {
+      makeCanvas(scene, spec.key, 48, 48, (ctx) => {
+        drawPersonSprite(ctx, {
+          coat: spec.coat,
+          accent: spec.accent,
+          hair: spec.hair,
+          skin: spec.skin,
+        });
+        // Iconic lower face mask
+        ctx.fillStyle = spec.accent;
+        ctx.beginPath();
+        ctx.roundRect(17, 15, 14, 6, 2);
+        ctx.fill();
+        if (spec.eyeGlow) {
+          ctx.fillStyle = spec.eyeGlow;
+          ctx.fillRect(20, 12.6, 2.6, 2);
+          ctx.fillRect(25.4, 12.6, 2.6, 2);
+        }
+      });
+    }
+
     // Clearable Obstacles
     makeCanvas(scene, 'obstacle_rubble', 48, 48, (ctx) => {
       ctx.fillStyle = 'rgba(0,0,0,0.3)';

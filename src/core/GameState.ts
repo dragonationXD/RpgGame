@@ -1,6 +1,7 @@
 import { EventBus } from './EventBus';
 import type {
   AllergenId,
+  CombatResult,
   DoctorMinigameResult,
   EquipSlot,
   EyeSide,
@@ -63,6 +64,7 @@ class GameStateClass {
   playerX = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).x;
   playerY = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).y;
   inDoctorMinigame = false;
+  inCombat = false;
 
   injuries: InjuryInstance[] = [];
   permanentLosses: PermanentLosses = emptyPermanentLosses();
@@ -71,6 +73,7 @@ class GameStateClass {
   collectedPickupIds = new Set<string>();
   discoveredCluePersonIds = new Set<string>();
   purchasedIntelIds = new Set<string>();
+  defeatedEnemyIds = new Set<string>();
 
   readonly inventory = new InventorySystem();
   readonly party = new PartySystem();
@@ -100,10 +103,12 @@ class GameStateClass {
     this.playerX = spawn.x;
     this.playerY = spawn.y;
     this.inDoctorMinigame = false;
+    this.inCombat = false;
     this.clearedObstacleIds.clear();
     this.collectedPickupIds.clear();
     this.discoveredCluePersonIds.clear();
     this.purchasedIntelIds.clear();
+    this.defeatedEnemyIds.clear();
     this.victoryShown = false;
     this.medicalSheetIntroShown = false;
     this.injuryCounter = 1;
@@ -460,6 +465,51 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
+  applyCombatResult(result: CombatResult): { emergencyExtract: boolean } {
+    this.inCombat = false;
+
+    if (result.mode !== 'rpg') {
+      EventBus.emit('state:changed');
+      return { emergencyExtract: false };
+    }
+
+    if (result.won) {
+      this.defeatedEnemyIds.add(result.enemyId);
+      this.credits += result.rewardCredits;
+      for (const item of result.rewardLoot) {
+        this.inventory.addItem(item.itemId, item.quantity);
+      }
+      this.hp = Math.max(
+        20,
+        Math.min(this.maxHp, Math.round(this.maxHp * Math.max(0.25, result.playerHpRatio))),
+      );
+      for (const inj of result.injuriesSustained) {
+        this.addInjury(inj, 1);
+      }
+      EventBus.emit('state:changed');
+      return { emergencyExtract: false };
+    }
+
+    if (result.fled) {
+      this.hp = Math.max(15, this.hp - 12);
+      this.stamina = Math.max(0, this.stamina - 15);
+      EventBus.emit('state:changed');
+      return { emergencyExtract: false };
+    }
+
+    // Knocked out in combat -> emergency extraction back to Base Camp
+    this.addInjury('bruise', 1);
+    this.addInjury('contusion', 1);
+    this.hp = 30;
+    this.stamina = Math.min(this.maxStamina, 50);
+    const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
+    this.playerX = spawn.x;
+    this.playerY = spawn.y;
+    this.currentZone = 'base_camp';
+    EventBus.emit('state:changed');
+    return { emergencyExtract: true };
+  }
+
   shouldShowMedicalSheetIntroOnce(): boolean {
     if (!this.medicalSheetIntroShown) {
       this.medicalSheetIntroShown = true;
@@ -505,12 +555,14 @@ class GameStateClass {
       collectedPickupIds: Array.from(this.collectedPickupIds),
       discoveredCluePersonIds: Array.from(this.discoveredCluePersonIds),
       purchasedIntelIds: Array.from(this.purchasedIntelIds),
+      defeatedEnemyIds: Array.from(this.defeatedEnemyIds),
       expeditionComplete: summary.expeditionComplete,
       rescuedCount: summary.rescuedCount,
       recoveredCount: summary.recoveredCount,
       resolvedCount: summary.resolvedCount,
       totalPersons: summary.totalPersons,
       inDoctorMinigame: this.inDoctorMinigame,
+      inCombat: this.inCombat,
     };
   }
 }

@@ -12,7 +12,9 @@ flowchart TD
     subgraph Scenes["Phaser Scenes (src/scenes/)"]
         Boot["BootScene"] --> Title["TitleScene"]
         Title --> World["WorldScene"]
+        Title -->|"Kombat Arena"| Combat["CombatScene"]
         World <-->|"pause / launch / resume"| Doctor["DoctorMinigameScene"]
+        World <-->|"combat:start / combat:complete"| Combat
     end
 
     PhaserGame --> Scenes
@@ -31,6 +33,7 @@ flowchart TD
         Invest["InvestigationSystem"]
         Labor["PhysicalLaborSystem"]
         DocSys["DoctorMinigameSystem"]
+        CombSys["CombatSystem"]
     end
 
     GameState --> Inv
@@ -38,6 +41,7 @@ flowchart TD
     GameState --> Invest
     GameState --> Labor
     Doctor --> DocSys
+    Combat --> CombSys
 
     World <--> EventBus
     Doctor <--> EventBus
@@ -65,12 +69,14 @@ flowchart TD
      - `InvestigationSystem`
      - `PhysicalLaborSystem`
      - `DoctorMinigameSystem`
+     - `CombatSystem` (Mortal Kombat–inspired 2D fighting engine)
 
 4. **Phaser v4.3.0 Scenes (`src/scenes/`)**
    - `BootScene`: Generates all textures into Phaser's texture manager via `TextureGenerator.generateAll(this)`.
    - `TitleScene`: Animated atmospheric entry screen with bilingual premise, live `ES/EN` toggle, and controls summary.
    - `WorldScene`: Renders tilemap, camp landmarks, NPCs, missing persons, pickups, clues, clearable obstacles, pulsing hazards, Arcade Physics colliders, and floating `[F]`/`[I]` prompts.
    - `DoctorMinigameScene`: Full-screen Doctor POV operating clinic launched while `WorldScene` is paused.
+   - `CombatScene`: Side-view Mortal Kombat–inspired 2D fighting arena (launched from `WorldScene` or directly via the Title Screen's **Kombat Arena** fighter select). Uses `FighterRenderer.ts` for articulated poses, permanent-loss reflection, ice blocks, and X-Ray/Fatality sequences.
 
 5. **DOM UI Layer (`src/ui/`)**
    - Renders crisp, accessible, bilingual HTML/CSS overlays over the canvas (`HudView`, `InventoryModal`, `PartyDossierModal`, `DialogueModal`, `ToastManager`).

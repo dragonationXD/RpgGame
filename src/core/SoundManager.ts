@@ -111,6 +111,71 @@ class SoundManagerClass {
   flatline(): void {
     this.playTone(880, 1.35, 'sine', 0.09, 880);
   }
+
+  combatGong(): void {
+    this.playTone(98, 0.9, 'sawtooth', 0.08, 72);
+    this.playTone(196, 0.65, 'triangle', 0.07, 140, 0.02);
+    this.playTone(293, 0.45, 'sine', 0.05, 220, 0.04);
+  }
+
+  combatPunch(heavy = false): void {
+    this.playTone(heavy ? 165 : 220, heavy ? 0.14 : 0.09, 'sawtooth', heavy ? 0.1 : 0.075, 58);
+    this.playTone(heavy ? 95 : 130, 0.08, 'square', 0.05, 42, 0.01);
+  }
+
+  combatKick(): void {
+    this.playTone(145, 0.16, 'sawtooth', 0.09, 48);
+    this.playTone(280, 0.08, 'triangle', 0.05, 90);
+  }
+
+  combatUppercut(): void {
+    this.playTone(110, 0.24, 'sawtooth', 0.11, 44);
+    this.playTone(240, 0.22, 'square', 0.07, 560, 0.02);
+    this.playTone(62, 0.34, 'sine', 0.11, 38, 0.04);
+  }
+
+  combatBlock(): void {
+    this.playTone(520, 0.07, 'square', 0.06, 260);
+    this.playTone(880, 0.05, 'triangle', 0.05, 440, 0.01);
+  }
+
+  combatProjectile(): void {
+    this.playTone(460, 0.16, 'sawtooth', 0.06, 180);
+    this.playTone(680, 0.12, 'triangle', 0.04, 300, 0.03);
+  }
+
+  combatChain(): void {
+    this.playTone(980, 0.05, 'square', 0.05, 720);
+    this.playTone(1120, 0.05, 'square', 0.045, 840, 0.045);
+    this.playTone(960, 0.06, 'square', 0.04, 620, 0.09);
+  }
+
+  combatFreeze(): void {
+    this.playTone(1320, 0.18, 'sine', 0.065, 1760);
+    this.playTone(1980, 0.22, 'triangle', 0.05, 1480, 0.05);
+  }
+
+  combatXray(): void {
+    this.playTone(92, 0.45, 'sawtooth', 0.11, 36);
+    this.playTone(720, 0.1, 'square', 0.08, 120, 0.06);
+    this.playTone(540, 0.14, 'sawtooth', 0.08, 70, 0.18);
+  }
+
+  combatFinishHim(): void {
+    this.playTone(110, 0.85, 'sawtooth', 0.08, 92);
+    this.playTone(130.8, 0.85, 'sawtooth', 0.065, 110, 0.05);
+  }
+
+  combatFatality(): void {
+    this.playTone(82, 0.95, 'sawtooth', 0.12, 34);
+    this.playTone(123.5, 0.85, 'square', 0.08, 65, 0.04);
+    this.playTone(164.8, 0.7, 'sawtooth', 0.06, 98, 0.15);
+  }
+
+  combatToasty(): void {
+    this.playTone(660, 0.12, 'triangle', 0.075, 880);
+    this.playTone(990, 0.18, 'sine', 0.075, 1175, 0.09);
+  }
 }
 
 export const SoundManager = new SoundManagerClass();

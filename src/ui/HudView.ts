@@ -1,6 +1,7 @@
 import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
+import { WORLD_ENEMIES } from '../data/enemies';
 import { TOOL_NAME_KEYS } from '../data/party';
 import { MAP_HEIGHT, MAP_WIDTH, TILE_SIZE, ZONES } from '../data/worldMap';
 import { I18nManager, t } from '../i18n/I18nManager';
@@ -215,6 +216,18 @@ export class HudView {
         ctx.arc(rec.tileX * sx, rec.tileY * sy, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    // Undefeated enemy fighters shown as crimson dots
+    for (const en of WORLD_ENEMIES) {
+      if (snap.defeatedEnemyIds.includes(en.id)) continue;
+      ctx.fillStyle = '#ff4d5a';
+      ctx.beginPath();
+      ctx.arc(en.tileX * sx, en.tileY * sy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
 
     // Player dot

@@ -10,6 +10,7 @@ export class TitleScene extends Phaser.Scene {
     subtitle?: Phaser.GameObjects.Text;
     premise?: Phaser.GameObjects.Text;
     startText?: Phaser.GameObjects.Text;
+    arenaText?: Phaser.GameObjects.Text;
     langText?: Phaser.GameObjects.Text;
     controls?: Phaser.GameObjects.Text;
   } = {};
@@ -92,14 +93,14 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Start Button
+    // Start Button & Kombat Arena Button
     const startBtn = this.add
-      .rectangle(width / 2, height / 2 + 52, 290, 54, 0x57d6be)
+      .rectangle(width / 2 - 140, height / 2 + 52, 250, 54, 0x57d6be)
       .setInteractive({ useHandCursor: true });
     this.textRefs.startText = this.add
-      .text(width / 2, height / 2 + 52, '', {
+      .text(width / 2 - 140, height / 2 + 52, '', {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '19px',
+        fontSize: '18px',
         fontStyle: 'bold',
         color: '#071a16',
       })
@@ -108,6 +109,31 @@ export class TitleScene extends Phaser.Scene {
     startBtn.on('pointerover', () => startBtn.setFillStyle(0x7ae8d3));
     startBtn.on('pointerout', () => startBtn.setFillStyle(0x57d6be));
     startBtn.on('pointerdown', () => this.startGame());
+
+    const arenaBtn = this.add
+      .rectangle(width / 2 + 140, height / 2 + 52, 250, 54, 0xb91c1c)
+      .setStrokeStyle(2, 0xfacc15, 0.95)
+      .setInteractive({ useHandCursor: true });
+    this.textRefs.arenaText = this.add
+      .text(width / 2 + 140, height / 2 + 52, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      })
+      .setOrigin(0.5);
+
+    arenaBtn.on('pointerover', () => arenaBtn.setFillStyle(0xdc2626));
+    arenaBtn.on('pointerout', () => arenaBtn.setFillStyle(0xb91c1c));
+    arenaBtn.on('pointerdown', () => {
+      SoundManager.uiClick();
+      this.scene.start('CombatScene', {
+        mode: 'arena',
+        enemyId: 'scorch',
+        zoneId: 'rusted_foundry',
+        allowSelect: true,
+      });
+    });
 
     // Language toggle button
     const langBtn = this.add
@@ -175,6 +201,7 @@ export class TitleScene extends Phaser.Scene {
     this.textRefs.subtitle?.setText(t('game.subtitle'));
     this.textRefs.premise?.setText(t('game.premise'));
     this.textRefs.startText?.setText(t('game.start'));
+    this.textRefs.arenaText?.setText(`⚔ ${t('game.kombatArena')}`);
     this.textRefs.langText?.setText(I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es');
     this.textRefs.controls?.setText(
       `WASD: ${t('game.controls.move')}  •  E: ${t('game.controls.inventory')}  •  F: ${t('game.controls.pickup')}  •  I: ${t('game.controls.interact')}  •  P: ${t('game.controls.party')}  •  L: ${t('game.controls.lang')}`,
