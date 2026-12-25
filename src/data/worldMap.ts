@@ -1,4 +1,5 @@
 import type {
+  AllergenPatchDef,
   ClueNodeDef,
   HazardDef,
   ObstacleDef,
@@ -233,6 +234,29 @@ export const WORLD_HAZARDS: HazardDef[] = [
   },
 ];
 
+export const WORLD_ALLERGEN_PATCHES: AllergenPatchDef[] = [
+  // Accessible near Base Camp outskirts so players can test allergic reactions immediately
+  { id: 'alg_camp_pollen', allergenId: 'pine_pollen', tileX: 23, tileY: 23 },
+  { id: 'alg_camp_latex', allergenId: 'latex', tileX: 35, tileY: 19 },
+  { id: 'alg_camp_rust', allergenId: 'rust_dust', tileX: 33, tileY: 27 },
+
+  // Sunken Highway (NW)
+  { id: 'alg_hw_rust', allergenId: 'rust_dust', tileX: 17, tileY: 13 },
+  { id: 'alg_hw_fumes', allergenId: 'chemical_fumes', tileX: 9, tileY: 11 },
+
+  // Rusted Foundry (NE)
+  { id: 'alg_fd_fumes', allergenId: 'chemical_fumes', tileX: 42, tileY: 14 },
+  { id: 'alg_fd_rust', allergenId: 'rust_dust', tileX: 50, tileY: 14 },
+
+  // Whispering Pines (SW)
+  { id: 'alg_wp_pollen', allergenId: 'pine_pollen', tileX: 16, tileY: 33 },
+  { id: 'alg_wp_spores', allergenId: 'toxic_spores', tileX: 9, tileY: 32 },
+
+  // Dead Signal Ridge (SE)
+  { id: 'alg_ds_spores', allergenId: 'toxic_spores', tileX: 44, tileY: 34 },
+  { id: 'alg_ds_latex', allergenId: 'latex', tileX: 51, tileY: 33 },
+];
+
 export const WORLD_PICKUPS: WorldPickupDef[] = [
   // Near Base Camp outskirts (immediate F pickup discovery!)
   { id: 'pk_camp_1', itemId: 'scrap_metal', quantity: 2, tileX: 23, tileY: 19, spriteKey: 'pickup_scrap' },
@@ -406,6 +430,7 @@ export function buildWorldTileGrid(): TileType[][] {
   for (const pk of WORLD_PICKUPS) forceWalkable(pk.tileX, pk.tileY);
   for (const clue of CLUE_NODES) forceWalkable(clue.tileX, clue.tileY);
   for (const person of MISSING_PERSONS) forceWalkable(person.tileX, person.tileY);
+  for (const patch of WORLD_ALLERGEN_PATCHES) forceWalkable(patch.tileX, patch.tileY);
 
   return grid;
 }

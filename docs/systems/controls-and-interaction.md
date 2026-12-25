@@ -9,9 +9,11 @@
 | `F` | `WorldScene` | Pick up nearby item (`72px`) OR clear nearby obstacle (`78px`) |
 | `I` | `WorldScene` | Interact with nearby NPC (`92px`), missing person (`92px`), or clue (`76px`) |
 | `P` / `Tab` | `UIManager` | Toggle Squad & Missing Persons Dossier modal |
+| `M` | `UIManager` | Toggle Patient Medical & Allergy Sheet modal |
 | `L` | `UIManager` / `TitleScene` / `DoctorMinigameScene` | Toggle English (`en`) / Spanish (`es`) live |
 | `Esc` | `UIManager` | Close active modal |
-| `1`, `2`, `3`, `4` | `DoctorMinigameScene` | Select Forceps, Antiseptic, Suture, or Bandage |
+| `1`–`7` | `DoctorMinigameScene` | Select Forceps, Antiseptic, Suture, Bandage, Eye Drops, Dental Tool, or Cold Pack |
+| `Click Face` / `Backspace` | `DoctorMinigameScene` | Zoom into centered face close-up / return to body view |
 
 ## Proximity Targeting
 Every frame while in `WorldScene`, the engine finds:

@@ -1,6 +1,7 @@
 import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
+import { getAllergenDef } from '../data/allergies';
 import { TOOL_NAME_KEYS } from '../data/party';
 import { t } from '../i18n/I18nManager';
 
@@ -16,12 +17,22 @@ export class PartyDossierModal {
     const staminaPct = Math.round(GameState.party.getStaminaCostMultiplier() * 100);
     const riskPct = Math.round(GameState.party.getInjuryRiskMultiplier(snap.equipped) * 100);
 
+    const allergyBadges = snap.medicalSheet.allergies
+      .map((id) => `<span class="chip chip-injury">${t(getAllergenDef(id).nameKey)}</span>`)
+      .join('');
+
     const squadHtml = `
       <div class="summary-banner">
-        <strong>${t('party.teamBonuses')}:</strong>
-        ${t('party.bonusStamina', { pct: staminaPct })} &nbsp;•&nbsp;
-        ${t('party.bonusRisk', { pct: riskPct })} &nbsp;•&nbsp;
-        ${t('party.bonusMaxStamina', { val: snap.maxStamina })}
+        <div>
+          <strong>${t('party.teamBonuses')}:</strong>
+          ${t('party.bonusStamina', { pct: staminaPct })} &nbsp;•&nbsp;
+          ${t('party.bonusRisk', { pct: riskPct })} &nbsp;•&nbsp;
+          ${t('party.bonusMaxStamina', { val: snap.maxStamina })}
+        </div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <strong style="font-size:11px">${t('sheet.allergiesHeader')} (${snap.medicalSheet.bloodType}):</strong>
+          ${allergyBadges}
+        </div>
       </div>
       <div class="grid-2">
         ${GameState.party

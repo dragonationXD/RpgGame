@@ -102,6 +102,15 @@ class SoundManagerClass {
   ecgBeep(critical = false): void {
     this.playTone(critical ? 960 : 780, 0.06, 'sine', 0.025);
   }
+
+  allergyAlert(): void {
+    this.playTone(520, 0.14, 'sawtooth', 0.075, 420);
+    this.playTone(620, 0.18, 'sawtooth', 0.075, 360, 0.16);
+  }
+
+  flatline(): void {
+    this.playTone(880, 1.35, 'sine', 0.09, 880);
+  }
 }
 
 export const SoundManager = new SoundManagerClass();

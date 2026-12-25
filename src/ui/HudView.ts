@@ -79,6 +79,7 @@ export class HudView {
           <canvas id="hud-minimap" width="180" height="135"></canvas>
         </div>
         <div class="hud-actions">
+          <button class="hud-btn" data-action="sheet">${t('ui.medicalSheetBtn')}</button>
           <button class="hud-btn" data-action="party">${t('ui.partyBtn')}</button>
           <button class="hud-btn" data-action="inventory">${t('ui.inventoryBtn')}</button>
           <button class="hud-btn lang-btn" data-action="lang">${langLabel}</button>
@@ -91,10 +92,15 @@ export class HudView {
         <span class="key-hint"><span class="kbd">F</span> ${t('game.controls.pickup')}</span>
         <span class="key-hint"><span class="kbd">I</span> ${t('game.controls.interact')}</span>
         <span class="key-hint"><span class="kbd">P</span> ${t('game.controls.party')}</span>
+        <span class="key-hint"><span class="kbd">M</span> ${t('game.controls.sheet')}</span>
         <span class="key-hint"><span class="kbd">L</span> ${t('game.controls.lang')}</span>
       </div>
     `;
 
+    this.root.querySelector('[data-action="sheet"]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:open', { type: 'medical_sheet', isIntro: false });
+    });
     this.root.querySelector('[data-action="party"]')?.addEventListener('click', () => {
       SoundManager.uiClick();
       EventBus.emit('modal:open', { type: 'party', initialTab: 'squad' });

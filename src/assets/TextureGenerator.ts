@@ -619,5 +619,208 @@ export const TextureGenerator = {
       ctx.quadraticCurveTo(224, 61, 232, 56);
       ctx.stroke();
     });
+
+    // Doctor POV Centered Face Close-Up (460x440, centered at 640,355 -> TL 410,135)
+    // Eyes: Left (164, 173), Right (296, 173) | Open Mouth: (230, 310)
+    makeCanvas(scene, 'patient_face_closeup', 460, 440, (ctx) => {
+      // Sterile surgical pillow backdrop
+      ctx.fillStyle = '#203340';
+      ctx.beginPath();
+      ctx.roundRect(14, 12, 432, 416, 26);
+      ctx.fill();
+      ctx.strokeStyle = '#3d6073';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Subtle pillow fold shadows
+      ctx.strokeStyle = 'rgba(130, 200, 230, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(32, 28, 396, 384);
+
+      // Soft drop shadow beneath head
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(234, 240, 152, 184, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Neck base
+      ctx.fillStyle = '#deae88';
+      ctx.beginPath();
+      ctx.roundRect(172, 360, 116, 72, 20);
+      ctx.fill();
+
+      // Ears
+      ctx.fillStyle = '#e3b48e';
+      ctx.beginPath();
+      ctx.ellipse(84, 212, 22, 42, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(376, 212, 22, 42, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#b98965';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Head / face oval
+      ctx.fillStyle = '#edc4a2';
+      ctx.beginPath();
+      ctx.ellipse(230, 218, 146, 178, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#b98965';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Subtle cheek shading
+      ctx.fillStyle = 'rgba(218, 154, 122, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(144, 244, 34, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(316, 244, 34, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hair crown
+      ctx.fillStyle = '#3b2b20';
+      ctx.beginPath();
+      ctx.ellipse(230, 96, 146, 78, 0, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(92, 134);
+      ctx.quadraticCurveTo(160, 62, 230, 72);
+      ctx.quadraticCurveTo(300, 62, 368, 134);
+      ctx.quadraticCurveTo(334, 108, 290, 114);
+      ctx.quadraticCurveTo(230, 96, 170, 114);
+      ctx.quadraticCurveTo(126, 108, 92, 134);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eyebrows
+      ctx.strokeStyle = '#3b2b20';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(126, 140);
+      ctx.quadraticCurveTo(164, 126, 200, 138);
+      ctx.moveTo(260, 138);
+      ctx.quadraticCurveTo(296, 126, 334, 140);
+      ctx.stroke();
+
+      // Helper for eyes
+      const drawEye = (cx: number, cy: number) => {
+        // Eye socket shading
+        ctx.fillStyle = 'rgba(160, 112, 82, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 42, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sclera (white)
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 34, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6c4d3b';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Iris
+        ctx.fillStyle = '#3e6f7a';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pupil
+        ctx.fillStyle = '#121820';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Specular catchlight
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 4, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      drawEye(164, 173);
+      drawEye(296, 173);
+
+      // Nose bridge & tip
+      ctx.strokeStyle = 'rgba(155, 108, 78, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(222, 184);
+      ctx.lineTo(212, 232);
+      ctx.quadraticCurveTo(230, 244, 248, 232);
+      ctx.lineTo(238, 184);
+      ctx.stroke();
+
+      // Nostrils
+      ctx.fillStyle = 'rgba(120, 74, 52, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(219, 236, 5, 3.5, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(241, 236, 5, 3.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Open Mouth for dental exams (centered at 230, 310)
+      ctx.fillStyle = '#c87777';
+      ctx.beginPath();
+      ctx.ellipse(230, 310, 62, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner dark mouth cavity
+      ctx.fillStyle = '#4a1b22';
+      ctx.beginPath();
+      ctx.ellipse(230, 310, 52, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Upper row of teeth
+      ctx.fillStyle = '#f6f7f2';
+      for (let i = 0; i < 6; i += 1) {
+        const tx = 186 + i * 15;
+        ctx.beginPath();
+        ctx.roundRect(tx, 290, 13, 14, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd2c9';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Lower row of teeth
+      for (let i = 0; i < 6; i += 1) {
+        const tx = 186 + i * 15;
+        ctx.beginPath();
+        ctx.roundRect(tx, 315, 13, 13, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd2c9';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    });
+
+    // Allergen ground patches (48x48)
+    const drawAllergenPatch = (key: string, primary: string, secondary: string) => {
+      makeCanvas(scene, key, 48, 48, (ctx) => {
+        const grad = ctx.createRadialGradient(24, 24, 4, 24, 24, 22);
+        grad.addColorStop(0, primary);
+        grad.addColorStop(0.65, secondary);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(24, 24, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = primary;
+        const dots = [
+          [16, 18], [30, 16], [22, 28], [32, 30], [15, 31],
+        ];
+        for (const [dx, dy] of dots) {
+          ctx.beginPath();
+          ctx.arc(dx, dy, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    };
+
+    drawAllergenPatch('allergen_pine_pollen', 'rgba(232,207,84,0.72)', 'rgba(232,207,84,0.22)');
+    drawAllergenPatch('allergen_rust_dust', 'rgba(201,111,67,0.72)', 'rgba(201,111,67,0.22)');
+    drawAllergenPatch('allergen_toxic_spores', 'rgba(157,109,232,0.72)', 'rgba(157,109,232,0.22)');
+    drawAllergenPatch('allergen_latex', 'rgba(232,238,245,0.78)', 'rgba(232,238,245,0.22)');
+    drawAllergenPatch('allergen_chemical_fumes', 'rgba(103,217,108,0.72)', 'rgba(103,217,108,0.22)');
   },
 };

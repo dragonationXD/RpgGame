@@ -6,6 +6,7 @@ import { I18nManager, t } from '../i18n/I18nManager';
 import { DialogueModal } from './DialogueModal';
 import { HudView } from './HudView';
 import { InventoryModal } from './InventoryModal';
+import { MedicalSheetModal } from './MedicalSheetModal';
 import { PartyDossierModal } from './PartyDossierModal';
 import { ToastManager } from './ToastManager';
 
@@ -13,6 +14,7 @@ export class UIManager {
   private hud: HudView;
   private modalHost: HTMLElement;
   private inventoryModal = new InventoryModal();
+  private medicalSheetModal = new MedicalSheetModal();
   private partyModal = new PartyDossierModal();
   private dialogueModal = new DialogueModal();
   private currentModal: ModalState = { type: 'none' };
@@ -92,6 +94,9 @@ export class UIManager {
       case 'party':
         this.partyModal.render(this.modalHost);
         break;
+      case 'medical_sheet':
+        this.medicalSheetModal.render(this.modalHost, this.currentModal.isIntro);
+        break;
       case 'npc':
         this.dialogueModal.renderNpc(this.modalHost, this.currentModal.npcId);
         break;
@@ -146,6 +151,17 @@ export class UIManager {
           EventBus.emit('modal:close');
         } else {
           EventBus.emit('modal:open', { type: 'party', initialTab: 'squad' });
+        }
+        return;
+      }
+
+      if (key === 'm') {
+        event.preventDefault();
+        SoundManager.uiClick();
+        if (this.currentModal.type === 'medical_sheet') {
+          EventBus.emit('modal:close');
+        } else {
+          EventBus.emit('modal:open', { type: 'medical_sheet', isIntro: false });
         }
         return;
       }

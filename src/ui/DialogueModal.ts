@@ -2,6 +2,7 @@ import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type { NpcDefinition } from '../core/types';
+import { getAllergenDef } from '../data/allergies';
 import { getItemDef } from '../data/items';
 import { getNpcDef } from '../data/npcs';
 import { TOOL_NAME_KEYS } from '../data/party';
@@ -54,10 +55,17 @@ export class DialogueModal {
       .map((i) => `<span class="chip chip-injury">${t(`injury.${i.type}`)} (${t(i.bodyZoneKey)})</span>`)
       .join('');
 
+    const allergyChips = snap.medicalSheet.allergies
+      .map((id) => `<span class="chip chip-deceased">${t(getAllergenDef(id).nameKey)}</span>`)
+      .join('');
+
     return `
       <div class="summary-banner">
         <div>${statusLine}</div>
         <div class="injury-chips">${chips || `<span class="chip chip-healthy">${t('ui.healthy')}</span>`}</div>
+        <div style="margin-top:8px;font-size:11px;color:#ffb4b4"><strong>${t('doctor.scene.allergiesTitle')} (${snap.medicalSheet.bloodType}):</strong></div>
+        <div class="injury-chips">${allergyChips}</div>
+        <div style="margin-top:8px;font-size:12px;color:#ff8a8a;font-weight:700">${t('doctor.scene.zeroToleranceWarn')}</div>
       </div>
       <button class="btn btn-primary" data-start-doctor>${t('npc.doctor.startBtn')}</button>
     `;

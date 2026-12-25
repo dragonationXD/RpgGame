@@ -4,25 +4,66 @@ import type {
   InjuryInstance,
   InjuryType,
   MedicalTool,
+  WoundRegion,
   WoundState,
 } from '../core/types';
 
 export const WOUND_STEP_PIPELINE: Record<InjuryType, MedicalTool[]> = {
+  // Body wounds
   shrapnel: ['forceps', 'antiseptic', 'bandage'],
   laceration: ['antiseptic', 'suture', 'bandage'],
   burn: ['antiseptic', 'bandage'],
   contusion: ['antiseptic', 'bandage'],
+  // Facial wounds
+  conjunctivitis: ['eyedrops'],
+  scratch: ['antiseptic', 'bandage'],
+  cavity: ['dental_drill'],
+  face_burn: ['cold_compress', 'antiseptic'],
+  bruise: ['cold_compress'],
 };
 
-const PATIENT_WOUND_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
-  { x: 560, y: 292, zoneKey: 'bodyZone.shoulder' },
-  { x: 645, y: 365, zoneKey: 'bodyZone.chest' },
-  { x: 726, y: 398, zoneKey: 'bodyZone.forearm' },
+const FACE_INJURY_SET = new Set<InjuryType>([
+  'conjunctivitis',
+  'scratch',
+  'cavity',
+  'face_burn',
+  'bruise',
+]);
+
+export function isFaceInjuryType(type: InjuryType): boolean {
+  return FACE_INJURY_SET.has(type);
+}
+
+export const BODY_WOUND_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
+  { x: 560, y: 312, zoneKey: 'bodyZone.shoulder' },
+  { x: 645, y: 375, zoneKey: 'bodyZone.chest' },
+  { x: 726, y: 405, zoneKey: 'bodyZone.forearm' },
   { x: 602, y: 468, zoneKey: 'bodyZone.rib' },
-  { x: 605, y: 552, zoneKey: 'bodyZone.leg' },
+  { x: 605, y: 542, zoneKey: 'bodyZone.leg' },
 ];
 
-export const MISTAKE_STABILITY_PENALTY = 12;
+/** Anatomically aligned with patient_face_closeup (460x440) centered at (640, 355). */
+export const FACE_EYE_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
+  { x: 574, y: 308, zoneKey: 'bodyZone.left_eye' },
+  { x: 706, y: 308, zoneKey: 'bodyZone.right_eye' },
+];
+
+export const FACE_MOUTH_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
+  { x: 616, y: 444, zoneKey: 'bodyZone.mouth' },
+  { x: 642, y: 446, zoneKey: 'bodyZone.mouth' },
+  { x: 666, y: 442, zoneKey: 'bodyZone.mouth' },
+];
+
+export const FACE_SKIN_ANCHORS: Array<{ x: number; y: number; zoneKey: string }> = [
+  { x: 640, y: 224, zoneKey: 'bodyZone.forehead' },
+  { x: 554, y: 378, zoneKey: 'bodyZone.left_cheek' },
+  { x: 726, y: 378, zoneKey: 'bodyZone.right_cheek' },
+  { x: 640, y: 356, zoneKey: 'bodyZone.nose' },
+  { x: 640, y: 510, zoneKey: 'bodyZone.chin' },
+  { x: 570, y: 466, zoneKey: 'bodyZone.left_jaw' },
+  { x: 710, y: 466, zoneKey: 'bodyZone.right_jaw' },
+];
+
 export const REQUIRED_STITCH_NODES = 3;
 
 export class DoctorMinigameSystem {
@@ -30,63 +71,151 @@ export class DoctorMinigameSystem {
   private selectedTool: MedicalTool = 'antiseptic';
   private stability = 100;
   private mistakes = 0;
+  private patientDead = false;
+  private fatalWrongTool?: MedicalTool;
+  private fatalExpectedTool?: MedicalTool;
   private initialMissingHp = 0;
 
-  constructor(injuries: InjuryInstance[], hp: number, maxHp: number) {
+  constructor(
+    injuries: InjuryInstance[],
+    hp: number,
+    maxHp: number,
+    rng: () => number = Math.random,
+  ) {
     this.initialMissingHp = Math.max(0, maxHp - hp);
-    this.wounds = this.buildWounds(injuries, hp, maxHp);
+    this.wounds = this.buildWounds(injuries, hp, maxHp, rng);
     const firstNeeded = this.getNextRecommendedTool();
     if (firstNeeded) {
       this.selectedTool = firstNeeded;
     }
   }
 
-  private buildWounds(injuries: InjuryInstance[], hp: number, maxHp: number): WoundState[] {
-    const chosen: Array<{ injury: InjuryInstance | null; type: InjuryType; zoneKey: string; practice: boolean }> = [];
+  private pickAnchor(
+    pool: Array<{ x: number; y: number; zoneKey: string }>,
+    usedKeys: Set<string>,
+    rng: () => number,
+    preferredZoneKey?: string,
+  ): { x: number; y: number; zoneKey: string } {
+    if (preferredZoneKey) {
+      const exact = pool.find(
+        (a) => a.zoneKey === preferredZoneKey && !usedKeys.has(`${a.x}:${a.y}`),
+      );
+      if (exact) {
+        usedKeys.add(`${exact.x}:${exact.y}`);
+        return exact;
+      }
+    }
 
-    // Use up to 4 active injuries
-    for (const injury of injuries.slice(0, 4)) {
+    const available = pool.filter((a) => !usedKeys.has(`${a.x}:${a.y}`));
+    const source = available.length > 0 ? available : pool;
+    const idx = Math.max(0, Math.min(source.length - 1, Math.floor(rng() * source.length)));
+    const picked = source[idx];
+    usedKeys.add(`${picked.x}:${picked.y}`);
+    return picked;
+  }
+
+  private buildWounds(
+    injuries: InjuryInstance[],
+    hp: number,
+    maxHp: number,
+    rng: () => number,
+  ): WoundState[] {
+    const chosen: Array<{
+      injury: InjuryInstance | null;
+      type: InjuryType;
+      zoneKey: string;
+      region: WoundRegion;
+      practice: boolean;
+    }> = [];
+
+    for (const injury of injuries.slice(0, 7)) {
+      const region: WoundRegion = isFaceInjuryType(injury.type) ? 'face' : 'body';
       chosen.push({
         injury,
         type: injury.type,
         zoneKey: injury.bodyZoneKey,
+        region,
         practice: false,
       });
     }
 
-    // If no active injuries but missing HP, generate wounds matching severity
+    // If no active injuries but missing HP, generate one body + one facial wound
     if (chosen.length === 0 && hp < maxHp) {
       chosen.push({
         injury: null,
         type: 'laceration',
         zoneKey: 'bodyZone.chest',
+        region: 'body',
         practice: false,
       });
-      if (maxHp - hp >= 30) {
+      if (maxHp - hp >= 25) {
         chosen.push({
           injury: null,
-          type: 'contusion',
-          zoneKey: 'bodyZone.shoulder',
+          type: 'bruise',
+          zoneKey: 'bodyZone.left_cheek',
+          region: 'face',
           practice: false,
         });
       }
     }
 
-    // Full health checkup mode: 2 practice wounds (both shrapnel & laceration)
+    // Full health preventive checkup: 1 body wound + 3 facial wounds
     if (chosen.length === 0) {
       chosen.push(
-        { injury: null, type: 'shrapnel', zoneKey: 'bodyZone.shoulder', practice: true },
-        { injury: null, type: 'laceration', zoneKey: 'bodyZone.forearm', practice: true },
+        {
+          injury: null,
+          type: 'laceration',
+          zoneKey: 'bodyZone.shoulder',
+          region: 'body',
+          practice: true,
+        },
+        {
+          injury: null,
+          type: 'conjunctivitis',
+          zoneKey: 'bodyZone.left_eye',
+          region: 'face',
+          practice: true,
+        },
+        {
+          injury: null,
+          type: 'cavity',
+          zoneKey: 'bodyZone.mouth',
+          region: 'face',
+          practice: true,
+        },
+        {
+          injury: null,
+          type: 'bruise',
+          zoneKey: 'bodyZone.right_cheek',
+          region: 'face',
+          practice: true,
+        },
       );
     }
 
+    const usedBody = new Set<string>();
+    const usedEyes = new Set<string>();
+    const usedMouth = new Set<string>();
+    const usedSkin = new Set<string>();
+
     return chosen.map((item, idx) => {
-      const anchor = PATIENT_WOUND_ANCHORS[idx % PATIENT_WOUND_ANCHORS.length];
+      let anchor: { x: number; y: number; zoneKey: string };
+      if (item.region === 'body') {
+        anchor = this.pickAnchor(BODY_WOUND_ANCHORS, usedBody, rng, item.zoneKey);
+      } else if (item.type === 'conjunctivitis') {
+        anchor = this.pickAnchor(FACE_EYE_ANCHORS, usedEyes, rng, item.zoneKey);
+      } else if (item.type === 'cavity') {
+        anchor = this.pickAnchor(FACE_MOUTH_ANCHORS, usedMouth, rng, item.zoneKey);
+      } else {
+        anchor = this.pickAnchor(FACE_SKIN_ANCHORS, usedSkin, rng, item.zoneKey);
+      }
+
       return {
         id: `wound_${idx + 1}`,
         injuryId: item.injury?.id ?? null,
         type: item.type,
-        bodyZoneKey: item.zoneKey || anchor.zoneKey,
+        region: item.region,
+        bodyZoneKey: anchor.zoneKey,
         x: anchor.x,
         y: anchor.y,
         steps: [...WOUND_STEP_PIPELINE[item.type]],
@@ -101,6 +230,16 @@ export class DoctorMinigameSystem {
 
   getWounds(): WoundState[] {
     return this.wounds;
+  }
+
+  getWoundsByRegion(region: WoundRegion): WoundState[] {
+    return this.wounds.filter((w) => w.region === region);
+  }
+
+  getUntreatedCount(region?: WoundRegion): number {
+    return this.wounds.filter(
+      (w) => !w.treated && (region === undefined || w.region === region),
+    ).length;
   }
 
   getWound(woundId: string): WoundState | undefined {
@@ -123,6 +262,10 @@ export class DoctorMinigameSystem {
     return this.mistakes;
   }
 
+  isDead(): boolean {
+    return this.patientDead;
+  }
+
   isPracticeSession(): boolean {
     return this.wounds.length > 0 && this.wounds.every((w) => w.isPractice);
   }
@@ -142,7 +285,10 @@ export class DoctorMinigameSystem {
     return { done, total: this.wounds.length };
   }
 
-  validateToolOnWound(woundId: string, tool: MedicalTool): {
+  validateToolOnWound(
+    woundId: string,
+    tool: MedicalTool,
+  ): {
     valid: boolean;
     expectedTool: MedicalTool | null;
     wound?: WoundState;
@@ -177,7 +323,10 @@ export class DoctorMinigameSystem {
     return this.completeCurrentStep(wound);
   }
 
-  hitStitchNode(woundId: string, tool: MedicalTool): {
+  hitStitchNode(
+    woundId: string,
+    tool: MedicalTool,
+  ): {
     status: 'invalid' | 'stitch_added' | 'step_complete' | 'wound_complete';
     stitchCount: number;
     expectedTool: MedicalTool | null;
@@ -226,21 +375,26 @@ export class DoctorMinigameSystem {
     };
   }
 
-  registerMistake(): number {
+  /** Zero-tolerance rule: any surgical mistake is immediately fatal. */
+  registerMistake(wrongTool?: MedicalTool, expectedTool?: MedicalTool | null): number {
     this.mistakes += 1;
-    this.stability = Math.max(0, this.stability - MISTAKE_STABILITY_PENALTY);
-    return this.stability;
+    this.stability = 0;
+    this.patientDead = true;
+    this.fatalWrongTool = wrongTool;
+    this.fatalExpectedTool = expectedTool ?? undefined;
+    return 0;
   }
 
   isComplete(): boolean {
-    return this.wounds.length > 0 && this.wounds.every((w) => w.treated);
+    return !this.patientDead && this.wounds.length > 0 && this.wounds.every((w) => w.treated);
   }
 
   isFailed(): boolean {
-    return this.stability <= 0;
+    return this.patientDead || this.stability <= 0;
   }
 
   getGrade(): DoctorGrade {
+    if (this.patientDead) return 'C';
     if (this.stability >= 90 && this.mistakes === 0) return 'S';
     if (this.stability >= 72) return 'A';
     if (this.stability >= 45) return 'B';
@@ -258,6 +412,7 @@ export class DoctorMinigameSystem {
         completed: false,
         aborted: true,
         failed: false,
+        patientDied: false,
         grade: 'C',
         stabilityRemaining: this.stability,
         mistakes: this.mistakes,
@@ -274,11 +429,14 @@ export class DoctorMinigameSystem {
         completed: false,
         aborted: false,
         failed: true,
+        patientDied: this.patientDead,
+        fatalWrongTool: this.fatalWrongTool,
+        fatalExpectedTool: this.fatalExpectedTool,
         grade: 'C',
         stabilityRemaining: 0,
         mistakes: this.mistakes,
-        hpRestored: Math.min(25, this.initialMissingHp),
-        staminaRestored: 20,
+        hpRestored: 0,
+        staminaRestored: 0,
         curedInjuryIds: [],
         woundsTreated: done,
         totalWounds: total,
@@ -305,6 +463,7 @@ export class DoctorMinigameSystem {
       completed,
       aborted: false,
       failed: false,
+      patientDied: false,
       grade,
       stabilityRemaining: this.stability,
       mistakes: this.mistakes,

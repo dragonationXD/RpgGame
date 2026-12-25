@@ -3,12 +3,14 @@ import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type {
+  AllergenPatchDef,
   ClueNodeDef,
   HazardDef,
   NpcDefinition,
   ObstacleDef,
   WorldPickupDef,
 } from '../core/types';
+import { getAllergenDef } from '../data/allergies';
 import { getItemDef } from '../data/items';
 import { NPCS } from '../data/npcs';
 import {
@@ -20,6 +22,7 @@ import {
   MAP_WIDTH,
   RESCUED_CAMP_SLOTS,
   tileToWorldCenter,
+  WORLD_ALLERGEN_PATCHES,
   WORLD_HAZARDS,
   WORLD_HEIGHT_PX,
   WORLD_OBSTACLES,
@@ -64,6 +67,12 @@ interface WorldHazardVisual {
   active: boolean;
 }
 
+interface WorldAllergenVisual {
+  def: AllergenPatchDef;
+  sprite: Phaser.GameObjects.Image;
+  label: Phaser.GameObjects.Text;
+}
+
 export class WorldScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private solidWalls!: Phaser.Physics.Arcade.StaticGroup;
@@ -88,6 +97,7 @@ export class WorldScene extends Phaser.Scene {
   private obstacleSprites: WorldObstacleSprite[] = [];
   private clueSprites: WorldClueSprite[] = [];
   private hazardVisuals: WorldHazardVisual[] = [];
+  private allergenVisuals: WorldAllergenVisual[] = [];
 
   private promptContainer!: Phaser.GameObjects.Container;
   private promptBg!: Phaser.GameObjects.Rectangle;
@@ -114,6 +124,7 @@ export class WorldScene extends Phaser.Scene {
 
   private modalBlocked = false;
   private lastHazardHitTime = 0;
+  private lastAllergyHitTime = 0;
   private stateEmitTimer = 0;
   private unsubs: Array<() => void> = [];
 
@@ -128,6 +139,7 @@ export class WorldScene extends Phaser.Scene {
     this.obstacleSprites = [];
     this.clueSprites = [];
     this.hazardVisuals = [];
+    this.allergenVisuals = [];
     this.clearingObstacle = null;
     this.modalBlocked = false;
 
@@ -140,6 +152,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildClues();
     this.buildObstacles();
     this.buildHazards();
+    this.buildAllergenPatches();
     this.buildMissingPersons();
     this.buildPlayer();
     this.buildWorldPrompts();
@@ -153,6 +166,12 @@ export class WorldScene extends Phaser.Scene {
     EventBus.emit('world:started');
     EventBus.emit('state:changed');
     this.refreshLocalizedLabels();
+
+    if (GameState.shouldShowMedicalSheetIntroOnce()) {
+      this.time.delayedCall(120, () => {
+        EventBus.emit('modal:open', { type: 'medical_sheet', isIntro: true });
+      });
+    }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubs.forEach((fn) => fn());
@@ -318,6 +337,37 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private buildAllergenPatches(): void {
+    for (const def of WORLD_ALLERGEN_PATCHES) {
+      const pos = tileToWorldCenter(def.tileX, def.tileY);
+      const allergen = getAllergenDef(def.allergenId);
+      const sprite = this.add
+        .image(pos.x, pos.y, `allergen_${def.allergenId}`)
+        .setDepth(2)
+        .setAlpha(0.88);
+      this.tweens.add({
+        targets: sprite,
+        scale: 1.12,
+        alpha: 0.65,
+        duration: 1400 + Math.random() * 500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      const label = this.add
+        .text(pos.x, pos.y + 24, t(allergen.nameKey), {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '9px',
+          color: allergen.color,
+          backgroundColor: 'rgba(10,16,24,0.68)',
+          padding: { x: 4, y: 1 },
+        })
+        .setOrigin(0.5)
+        .setDepth(4);
+      this.allergenVisuals.push({ def, sprite, label });
+    }
+  }
+
   private buildMissingPersons(): void {
     const records = GameState.investigation.getRecords();
     records.forEach((rec, index) => {
@@ -474,6 +524,18 @@ export class WorldScene extends Phaser.Scene {
 
     this.unsubs.push(
       EventBus.on('doctor:complete', (result) => {
+        if (result.patientDied) {
+          GameState.inDoctorMinigame = false;
+          this.scene.resume('WorldScene');
+          EventBus.emit('toast:show', {
+            message: t('toast.surgeryDeath'),
+            kind: 'error',
+            durationMs: 4600,
+          });
+          GameState.resetNewGame(true);
+          this.scene.restart();
+          return;
+        }
         GameState.applyDoctorResult(result);
         this.modalBlocked = false;
         this.scene.resume('WorldScene');
@@ -506,6 +568,9 @@ export class WorldScene extends Phaser.Scene {
   private refreshLocalizedLabels(): void {
     for (const npc of this.npcSprites) {
       npc.roleLabel.setText(t(npc.def.roleKey));
+    }
+    for (const alg of this.allergenVisuals) {
+      alg.label.setText(t(getAllergenDef(alg.def.allergenId).nameKey));
     }
     this.children.each((child) => {
       const zoneKey = child.getData('zoneKey') as string | undefined;
@@ -543,6 +608,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.updateMovement(dt);
+    this.updateAllergenExposure(time);
     this.updateLaborProgress(dt);
     this.updateProximityTargets();
 
@@ -626,6 +692,50 @@ export class WorldScene extends Phaser.Scene {
           this.lastHazardHitTime = time;
           this.applyHazardHit(hv.def);
         }
+      }
+    }
+  }
+
+  private updateAllergenExposure(time: number): void {
+    if (time - this.lastAllergyHitTime < 2500) return;
+
+    for (const av of this.allergenVisuals) {
+      if (!GameState.allergy.isAllergicTo(av.def.allergenId)) continue;
+      const dist = Phaser.Math.Distance.Between(
+        this.player.x,
+        this.player.y,
+        av.sprite.x,
+        av.sprite.y,
+      );
+      if (dist < 34) {
+        this.lastAllergyHitTime = time;
+        const allergenDef = getAllergenDef(av.def.allergenId);
+        const res = GameState.triggerAllergicReaction(av.def.allergenId);
+        if (res.triggered) {
+          SoundManager.allergyAlert();
+          this.cameras.main.shake(170, 0.008);
+          this.cameras.main.flash(180, 190, 60, 190);
+          if (res.emergencyExtract) {
+            this.player.setPosition(GameState.playerX, GameState.playerY);
+            EventBus.emit('toast:show', {
+              message: t('toast.emergencyExtract'),
+              kind: 'error',
+              durationMs: 4200,
+            });
+          } else {
+            EventBus.emit('toast:show', {
+              message: t('toast.allergicReaction', {
+                allergen: t(allergenDef.nameKey),
+                damage: res.damage,
+                stamina: res.staminaLoss,
+                injury: t(`injury.${allergenDef.reactionInjury}`),
+              }),
+              kind: 'error',
+              durationMs: 4000,
+            });
+          }
+        }
+        return;
       }
     }
   }
@@ -799,6 +909,25 @@ export class WorldScene extends Phaser.Scene {
         }),
         kind: 'success',
       });
+      const allergen = GameState.allergy.checkItemExposure(pk.def.itemId);
+      if (allergen) {
+        const react = GameState.triggerAllergicReaction(allergen.id);
+        SoundManager.allergyAlert();
+        this.cameras.main.flash(160, 190, 60, 190);
+        if (react.emergencyExtract) {
+          this.player.setPosition(GameState.playerX, GameState.playerY);
+        }
+        EventBus.emit('toast:show', {
+          message: t('toast.allergicItemReaction', {
+            item: itemDef ? t(itemDef.nameKey) : pk.def.itemId,
+            allergen: t(allergen.nameKey),
+            damage: react.damage,
+            injury: t(`injury.${allergen.reactionInjury}`),
+          }),
+          kind: 'error',
+          durationMs: 4200,
+        });
+      }
       EventBus.emit('state:changed');
       return;
     }

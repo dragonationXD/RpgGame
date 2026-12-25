@@ -2,20 +2,32 @@ import Phaser from 'phaser';
 import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
-import type { MedicalTool, WoundState } from '../core/types';
+import type { MedicalTool, WoundRegion, WoundState } from '../core/types';
+import { getAllergenDef } from '../data/allergies';
 import { I18nManager, t } from '../i18n/I18nManager';
 import {
   DoctorMinigameSystem,
   REQUIRED_STITCH_NODES,
 } from '../systems/DoctorMinigameSystem';
 
-const TOOL_ORDER: MedicalTool[] = ['forceps', 'antiseptic', 'suture', 'bandage'];
+const TOOL_ORDER: MedicalTool[] = [
+  'forceps',
+  'antiseptic',
+  'suture',
+  'bandage',
+  'eyedrops',
+  'dental_drill',
+  'cold_compress',
+];
 
 const TOOL_COLORS: Record<MedicalTool, number> = {
   forceps: 0xb8c8d8,
   antiseptic: 0x57d6be,
   suture: 0x6aa9f5,
   bandage: 0xf0f4f8,
+  eyedrops: 0x4fd2ff,
+  dental_drill: 0xf2c94c,
+  cold_compress: 0x8be2ff,
 };
 
 interface WoundVisual {
@@ -31,16 +43,25 @@ interface WoundVisual {
 
 export class DoctorMinigameScene extends Phaser.Scene {
   private system!: DoctorMinigameSystem;
+  private viewMode: WoundRegion = 'body';
+  private bodyViewContainer!: Phaser.GameObjects.Container;
+  private faceViewContainer!: Phaser.GameObjects.Container;
   private woundVisuals: WoundVisual[] = [];
-  private trayButtons = new Map<MedicalTool, { bg: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }>();
+  private trayButtons = new Map<
+    MedicalTool,
+    { bg: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }
+  >();
 
   private ecgGraphics!: Phaser.GameObjects.Graphics;
+  private ecgBpmText!: Phaser.GameObjects.Text;
   private ecgTime = 0;
-  private ecgSpikeTimer = 0;
 
   private stabilityFill!: Phaser.GameObjects.Rectangle;
   private stabilityText!: Phaser.GameObjects.Text;
+  private zeroTolText!: Phaser.GameObjects.Text;
   private clipboardText!: Phaser.GameObjects.Text;
+  private allergyBoxText!: Phaser.GameObjects.Text;
+  private allergyBoxTitle!: Phaser.GameObjects.Text;
   private headerTitle!: Phaser.GameObjects.Text;
   private patientLabel!: Phaser.GameObjects.Text;
   private trayTitle!: Phaser.GameObjects.Text;
@@ -48,13 +69,15 @@ export class DoctorMinigameScene extends Phaser.Scene {
   private langBtnText!: Phaser.GameObjects.Text;
   private abortBtnText!: Phaser.GameObjects.Text;
   private cursorBadge!: Phaser.GameObjects.Text;
-  private tableContainer!: Phaser.GameObjects.Container;
+  private faceHintText!: Phaser.GameObjects.Text;
+  private faceHitZone!: Phaser.GameObjects.Arc;
+  private backBtnText!: Phaser.GameObjects.Text;
+  private viewSwitchBadge!: Phaser.GameObjects.Text;
 
   private activeHoldWound: WoundVisual | null = null;
   private finished = false;
   private resultContainer: Phaser.GameObjects.Container | null = null;
   private unsubLocale?: () => void;
-  private mistakeCooldown = 0;
 
   constructor() {
     super('DoctorMinigameScene');
@@ -67,8 +90,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
     this.finished = false;
     this.resultContainer = null;
     this.ecgTime = 0;
-    this.ecgSpikeTimer = 0;
-    this.mistakeCooldown = 0;
+    this.viewMode = 'body';
 
     this.system = new DoctorMinigameSystem(
       GameState.injuries,
@@ -83,21 +105,22 @@ export class DoctorMinigameScene extends Phaser.Scene {
     bg.fillGradientStyle(0x0d1a22, 0x0d1a22, 0x132733, 0x0b151c, 1);
     bg.fillRect(0, 0, width, height);
 
-    // Subtle overhead surgical spotlight
     bg.fillStyle(0x88e6d8, 0.06);
-    bg.fillCircle(width / 2, height / 2 + 20, 290);
+    bg.fillCircle(width / 2, height / 2 + 12, 290);
     bg.fillStyle(0x88e6d8, 0.05);
-    bg.fillCircle(width / 2, height / 2 + 20, 195);
+    bg.fillCircle(width / 2, height / 2 + 12, 195);
 
     this.buildHeaderBar(width);
-    this.buildOperatingTable(width, height);
+    this.buildBodyView(width, height);
+    this.buildFaceView(width);
     this.buildClipboardPanel();
-    this.buildEcgMonitor(width);
+    this.buildEcgAndAllergyPanel(width);
     this.buildSurgicalTray(width, height);
     this.buildWounds();
     this.buildFeedbackAndCursor();
 
     this.setupInputs();
+    this.applyViewMode('body', false);
     this.refreshAllTexts();
     this.refreshTrayHighlight();
 
@@ -112,15 +135,16 @@ export class DoctorMinigameScene extends Phaser.Scene {
   }
 
   private buildHeaderBar(width: number): void {
-    this.add.rectangle(width / 2, 34, width, 68, 0x09131a, 0.96).setStrokeStyle(1, 0x315061, 0.8);
+    this.add
+      .rectangle(width / 2, 34, width, 68, 0x09131a, 0.96)
+      .setStrokeStyle(1, 0x315061, 0.8);
 
-    this.headerTitle = this.add
-      .text(24, 15, '', {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '18px',
-        fontStyle: 'bold',
-        color: '#57d6be',
-      });
+    this.headerTitle = this.add.text(24, 15, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#57d6be',
+    });
 
     this.patientLabel = this.add.text(24, 40, '', {
       fontFamily: 'Segoe UI, system-ui, sans-serif',
@@ -130,11 +154,20 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
     // Stability bar in center top
     this.stabilityText = this.add
-      .text(width / 2, 16, '', {
+      .text(width / 2 - 42, 16, '', {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#dce9f2',
+      })
+      .setOrigin(0.5);
+
+    this.zeroTolText = this.add
+      .text(width / 2 + 86, 16, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#ff8a8a',
       })
       .setOrigin(0.5);
 
@@ -181,19 +214,113 @@ export class DoctorMinigameScene extends Phaser.Scene {
     });
   }
 
-  private buildOperatingTable(width: number, height: number): void {
-    this.tableContainer = this.add.container(0, 0);
+  private buildBodyView(width: number, height: number): void {
+    this.bodyViewContainer = this.add.container(0, 0);
     const bodyImg = this.add.image(width / 2, height / 2 + 24, 'patient_body').setScale(1.06);
-    this.tableContainer.add(bodyImg);
+
+    // Clickable head/face zoom-in hotspot aligned to patient_body head at (640, 208)
+    this.faceHitZone = this.add
+      .circle(width / 2, 208, 48, 0x57d6be, 0.14)
+      .setStrokeStyle(2.5, 0x57d6be, 0.9)
+      .setInteractive({ useHandCursor: true });
+
+    this.tweens.add({
+      targets: this.faceHitZone,
+      scale: 1.09,
+      alpha: 0.75,
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.faceHitZone.on('pointerdown', () => {
+      if (this.finished) return;
+      SoundManager.uiClick();
+      this.applyViewMode('face', true);
+    });
+
+    this.faceHintText = this.add
+      .text(width / 2, 146, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#071916',
+        backgroundColor: '#57d6be',
+        padding: { x: 8, y: 3 },
+      })
+      .setOrigin(0.5);
+
+    this.bodyViewContainer.add([bodyImg, this.faceHitZone, this.faceHintText]);
+  }
+
+  private buildFaceView(width: number): void {
+    this.faceViewContainer = this.add.container(0, 0);
+    // Centered close-up face image (460x440 at 640,355 -> TL 410,135)
+    const faceImg = this.add.image(width / 2, 355, 'patient_face_closeup');
+
+    const backBg = this.add
+      .rectangle(width / 2, 108, 178, 34, 0x152836)
+      .setStrokeStyle(1.5, 0x57d6be, 0.85)
+      .setInteractive({ useHandCursor: true });
+    this.backBtnText = this.add
+      .text(width / 2, 108, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#57d6be',
+      })
+      .setOrigin(0.5);
+
+    backBg.on('pointerover', () => backBg.setFillStyle(0x213c4f));
+    backBg.on('pointerout', () => backBg.setFillStyle(0x152836));
+    backBg.on('pointerdown', () => {
+      if (this.finished) return;
+      SoundManager.uiClick();
+      this.applyViewMode('body', true);
+    });
+
+    this.faceViewContainer.add([faceImg, backBg, this.backBtnText]);
+  }
+
+  private applyViewMode(mode: WoundRegion, animate: boolean): void {
+    this.viewMode = mode;
+    this.activeHoldWound = null;
+    const isFace = mode === 'face';
+
+    this.bodyViewContainer.setVisible(!isFace);
+    this.faceViewContainer.setVisible(isFace);
+
+    if (animate && isFace) {
+      this.faceViewContainer.setScale(0.92).setAlpha(0.7);
+      this.tweens.add({
+        targets: this.faceViewContainer,
+        scale: 1,
+        alpha: 1,
+        duration: 180,
+        ease: 'Quad.easeOut',
+      });
+    } else if (animate && !isFace) {
+      this.bodyViewContainer.setScale(0.96).setAlpha(0.8);
+      this.tweens.add({
+        targets: this.bodyViewContainer,
+        scale: 1,
+        alpha: 1,
+        duration: 160,
+        ease: 'Quad.easeOut',
+      });
+    }
+
+    this.refreshAllTexts();
   }
 
   private buildClipboardPanel(): void {
     this.add
-      .rectangle(168, 290, 286, 340, 0x101c26, 0.94)
+      .rectangle(168, 326, 288, 438, 0x101c26, 0.94)
       .setStrokeStyle(1.5, 0x45677a, 0.85);
 
     this.add
-      .text(44, 140, '', {
+      .text(40, 122, '', {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -201,38 +328,67 @@ export class DoctorMinigameScene extends Phaser.Scene {
       })
       .setData('label', 'clipboard');
 
-    this.clipboardText = this.add.text(44, 170, '', {
+    this.viewSwitchBadge = this.add.text(210, 122, '', {
       fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '13px',
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#f2b450',
+    });
+
+    this.clipboardText = this.add.text(40, 150, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '12px',
       color: '#e2edf5',
-      lineSpacing: 7,
-      wordWrap: { width: 248 },
+      lineSpacing: 5,
+      wordWrap: { width: 256 },
     });
   }
 
-  private buildEcgMonitor(width: number): void {
+  private buildEcgAndAllergyPanel(width: number): void {
     const mx = width - 168;
+
+    // ECG monitor
     this.add
-      .rectangle(mx, 232, 286, 224, 0x08131a, 0.96)
+      .rectangle(mx, 224, 288, 224, 0x08131a, 0.96)
       .setStrokeStyle(1.5, 0x3b7a6f, 0.9);
 
-    this.add.text(mx - 126, 134, 'ECG  •  BPM 78', {
+    this.ecgBpmText = this.add.text(mx - 128, 124, 'ECG  •  BPM 78', {
       fontFamily: 'ui-monospace, Consolas, monospace',
       fontSize: '12px',
       color: '#58cf85',
     });
 
     this.ecgGraphics = this.add.graphics();
+
+    // Patient Allergy Sheet mini-card
+    this.add
+      .rectangle(mx, 444, 288, 192, 0x151824, 0.95)
+      .setStrokeStyle(1.5, 0xea6161, 0.65);
+
+    this.allergyBoxTitle = this.add.text(mx - 128, 362, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#ff9d9d',
+    });
+
+    this.allergyBoxText = this.add.text(mx - 128, 388, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '12px',
+      color: '#e8eef5',
+      lineSpacing: 7,
+      wordWrap: { width: 256 },
+    });
   }
 
   private buildSurgicalTray(width: number, height: number): void {
-    const ty = height - 68;
+    const ty = height - 66;
     this.add
-      .rectangle(width / 2, ty, 660, 88, 0x121e28, 0.96)
+      .rectangle(width / 2, ty, 1080, 92, 0x121e28, 0.96)
       .setStrokeStyle(1.5, 0x526e82, 0.85);
 
     this.trayTitle = this.add
-      .text(width / 2, ty - 33, '', {
+      .text(width / 2, ty - 34, '', {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -240,19 +396,21 @@ export class DoctorMinigameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const startX = width / 2 - 230;
+    const spacing = 148;
+    const startX = width / 2 - ((TOOL_ORDER.length - 1) * spacing) / 2;
     TOOL_ORDER.forEach((tool, idx) => {
-      const bx = startX + idx * 154;
+      const bx = startX + idx * spacing;
       const bg = this.add
-        .rectangle(bx, ty + 8, 140, 48, 0x1c2c38)
+        .rectangle(bx, ty + 8, 138, 48, 0x1c2c38)
         .setStrokeStyle(2, TOOL_COLORS[tool], 0.45)
         .setInteractive({ useHandCursor: true });
       const text = this.add
         .text(bx, ty + 8, `[${idx + 1}] ${t(`doctor.tool.${tool}`)}`, {
           fontFamily: 'Segoe UI, system-ui, sans-serif',
-          fontSize: '13px',
+          fontSize: '11px',
           fontStyle: 'bold',
           color: '#e6f0f7',
+          align: 'center',
         })
         .setOrigin(0.5);
 
@@ -269,9 +427,12 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
   private buildWounds(): void {
     for (const wound of this.system.getWounds()) {
+      const isFace = wound.region === 'face';
+      const hitRadius = wound.type === 'cavity' ? 24 : wound.type === 'conjunctivitis' ? 32 : 34;
+
       const container = this.add.container(wound.x, wound.y);
       const hitRing = this.add
-        .circle(0, 0, 38, 0xea6161, 0.14)
+        .circle(0, 0, hitRadius, 0xea6161, 0.14)
         .setStrokeStyle(2.5, 0xf28b50, 0.9)
         .setInteractive({ useHandCursor: true });
 
@@ -288,25 +449,28 @@ export class DoctorMinigameScene extends Phaser.Scene {
           .setStrokeStyle(2, 0xffffff, 0.95)
           .setVisible(false)
           .setInteractive({ useHandCursor: true });
-        node.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-          pointer.event?.stopPropagation?.();
-          this.handleStitchClick(wv, i);
-        });
         stitchCircles.push(node);
       }
 
       const stepLabel = this.add
-        .text(0, 48, '', {
+        .text(0, hitRadius + 12, '', {
           fontFamily: 'Segoe UI, system-ui, sans-serif',
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
           color: '#fff',
-          backgroundColor: 'rgba(9,16,24,0.85)',
-          padding: { x: 6, y: 2 },
+          backgroundColor: 'rgba(9,16,24,0.88)',
+          padding: { x: 5, y: 2 },
         })
         .setOrigin(0.5);
 
-      container.add([hitRing, coreSprite, stitchLines, progressGraphics, ...stitchCircles, stepLabel]);
+      container.add([
+        hitRing,
+        coreSprite,
+        stitchLines,
+        progressGraphics,
+        ...stitchCircles,
+        stepLabel,
+      ]);
 
       const wv: WoundVisual = {
         wound,
@@ -319,7 +483,20 @@ export class DoctorMinigameScene extends Phaser.Scene {
         stepLabel,
       };
 
+      stitchCircles.forEach((node, idx) => {
+        node.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          pointer.event?.stopPropagation?.();
+          this.handleStitchClick(wv, idx);
+        });
+      });
+
       hitRing.on('pointerdown', () => this.onWoundPointerDown(wv));
+
+      if (isFace) {
+        this.faceViewContainer.add(container);
+      } else {
+        this.bodyViewContainer.add(container);
+      }
       this.woundVisuals.push(wv);
     }
 
@@ -328,16 +505,17 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
   private buildFeedbackAndCursor(): void {
     this.feedbackText = this.add
-      .text(this.scale.width / 2, 86, '', {
+      .text(this.scale.width / 2, 82, '', {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
         fontSize: '14px',
         fontStyle: 'bold',
         color: '#57d6be',
-        backgroundColor: 'rgba(9,18,24,0.8)',
+        backgroundColor: 'rgba(9,18,24,0.88)',
         padding: { x: 10, y: 4 },
       })
       .setOrigin(0.5)
-      .setAlpha(0);
+      .setAlpha(0)
+      .setDepth(45);
 
     this.cursorBadge = this.add
       .text(0, 0, '', {
@@ -359,6 +537,15 @@ export class DoctorMinigameScene extends Phaser.Scene {
       kb.on('keydown-TWO', () => this.pickToolByHotkey('antiseptic'));
       kb.on('keydown-THREE', () => this.pickToolByHotkey('suture'));
       kb.on('keydown-FOUR', () => this.pickToolByHotkey('bandage'));
+      kb.on('keydown-FIVE', () => this.pickToolByHotkey('eyedrops'));
+      kb.on('keydown-SIX', () => this.pickToolByHotkey('dental_drill'));
+      kb.on('keydown-SEVEN', () => this.pickToolByHotkey('cold_compress'));
+      kb.on('keydown-BACKSPACE', () => {
+        if (!this.finished && this.viewMode === 'face') {
+          SoundManager.uiClick();
+          this.applyViewMode('body', true);
+        }
+      });
       kb.on('keydown-L', () => {
         SoundManager.uiClick();
         I18nManager.toggleLocale();
@@ -394,12 +581,11 @@ export class DoctorMinigameScene extends Phaser.Scene {
     const tool = this.system.getSelectedTool();
     const check = this.system.validateToolOnWound(wv.wound.id, tool);
     if (!check.valid) {
-      this.handleMistake(check.expectedTool);
+      this.handleFatalMistake(tool, check.expectedTool);
       return;
     }
 
     if (tool === 'suture') {
-      // Stitch nodes handle clicks directly.
       return;
     }
 
@@ -409,11 +595,14 @@ export class DoctorMinigameScene extends Phaser.Scene {
   private handleStitchClick(wv: WoundVisual, nodeIndex: number): void {
     if (this.finished || wv.wound.treated) return;
     const tool = this.system.getSelectedTool();
-    if (nodeIndex !== wv.wound.stitchNodesHit) return;
+    if (nodeIndex !== wv.wound.stitchNodesHit) {
+      this.handleFatalMistake(tool, 'suture');
+      return;
+    }
 
     const result = this.system.hitStitchNode(wv.wound.id, tool);
     if (result.status === 'invalid') {
-      this.handleMistake(result.expectedTool);
+      this.handleFatalMistake(tool, result.expectedTool);
       return;
     }
 
@@ -432,24 +621,24 @@ export class DoctorMinigameScene extends Phaser.Scene {
     }
   }
 
-  private handleMistake(expectedTool: MedicalTool | null): void {
-    if (this.mistakeCooldown > 0) return;
-    this.mistakeCooldown = 0.45;
-    this.system.registerMistake();
-    this.ecgSpikeTimer = 0.65;
-    SoundManager.medicalError();
-    this.cameras.main.shake(150, 0.008);
-    this.cameras.main.flash(140, 200, 40, 40);
+  /** Zero-tolerance surgery rule: any wrong tool immediately kills the patient. */
+  private handleFatalMistake(wrongTool: MedicalTool, expectedTool: MedicalTool | null): void {
+    if (this.finished) return;
+    this.activeHoldWound = null;
+    this.system.registerMistake(wrongTool, expectedTool);
+    SoundManager.flatline();
+    this.cameras.main.shake(320, 0.015);
+    this.cameras.main.flash(260, 220, 25, 25);
 
     const msg = expectedTool
-      ? t('doctor.err.wrongTool', { tool: t(`doctor.tool.${expectedTool}`) })
+      ? t('doctor.err.wrongTool', {
+          wrong: t(`doctor.tool.${wrongTool}`),
+          tool: t(`doctor.tool.${expectedTool}`),
+        })
       : t('doctor.err.noWound');
     this.showFeedback(msg, '#ff8e8e');
     this.refreshAllTexts();
-
-    if (this.system.isFailed()) {
-      this.finishSession(false);
-    }
+    this.finishSession(false);
   }
 
   private showFeedback(message: string, color: string): void {
@@ -458,7 +647,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
     this.tweens.add({
       targets: this.feedbackText,
       alpha: 0,
-      delay: 1400,
+      delay: 1500,
       duration: 500,
     });
   }
@@ -484,15 +673,31 @@ export class DoctorMinigameScene extends Phaser.Scene {
       wv.stitchLines.clear();
       wv.progressGraphics.clear();
 
+      const radius = w.type === 'cavity' ? 24 : w.type === 'conjunctivitis' ? 32 : 34;
+
       if (w.treated) {
-        wv.hitRing.setStrokeStyle(2, 0x58cf85, 0.7).setFillStyle(0x58cf85, 0.08);
-        // Sterile bandage pad
-        g.fillStyle(0xf0f4f8, 0.96);
-        g.fillRoundedRect(-26, -18, 52, 36, 7);
-        g.fillStyle(0xdbe6f0, 1);
-        g.fillRect(-10, -18, 20, 36);
-        g.lineStyle(2, 0x8ea6b8, 0.9);
-        g.strokeRoundedRect(-26, -18, 52, 36, 7);
+        wv.hitRing.setStrokeStyle(2, 0x58cf85, 0.72).setFillStyle(0x58cf85, 0.08);
+        if (w.type === 'conjunctivitis') {
+          // Clean soothing white sclera highlight
+          g.fillStyle(0x88f0ff, 0.25);
+          g.fillCircle(0, 0, 14);
+        } else if (w.type === 'cavity') {
+          // Clean white dental filling
+          g.fillStyle(0xffffff, 0.96);
+          g.fillRoundedRect(-7, -7, 14, 14, 3);
+        } else if (w.type === 'bruise' || w.type === 'face_burn') {
+          // Soothed skin overlay
+          g.fillStyle(0x8be2ff, 0.22);
+          g.fillCircle(0, 0, 18);
+        } else {
+          // Sterile bandage pad
+          g.fillStyle(0xf0f4f8, 0.96);
+          g.fillRoundedRect(-24, -16, 48, 32, 7);
+          g.fillStyle(0xdbe6f0, 1);
+          g.fillRect(-9, -16, 18, 32);
+          g.lineStyle(2, 0x8ea6b8, 0.9);
+          g.strokeRoundedRect(-24, -16, 48, 32, 7);
+        }
         wv.stitchCircles.forEach((c) => c.setVisible(false));
         wv.stepLabel.setVisible(false);
         continue;
@@ -502,7 +707,7 @@ export class DoctorMinigameScene extends Phaser.Scene {
       wv.hitRing.setStrokeStyle(2.5, stepTool ? TOOL_COLORS[stepTool] : 0xffffff, 0.95);
       wv.hitRing.setFillStyle(0xea6161, 0.14);
 
-      // Draw wound graphic based on type & current step
+      // Distinct visual per injury type
       if (w.type === 'shrapnel') {
         g.fillStyle(0x9e2c2c, 0.85);
         g.fillCircle(0, 0, 18);
@@ -517,17 +722,48 @@ export class DoctorMinigameScene extends Phaser.Scene {
         g.lineTo(0, -3);
         g.lineTo(24, 3);
         g.strokePath();
-      } else if (w.type === 'burn') {
-        g.fillStyle(0xc95534, 0.65);
+      } else if (w.type === 'burn' || w.type === 'face_burn') {
+        g.fillStyle(0xd94f2a, 0.68);
         g.fillCircle(0, 0, 22);
-        g.fillStyle(0xe88b55, 0.55);
+        g.fillStyle(0xf59f56, 0.58);
         g.fillCircle(-4, -3, 12);
-      } else {
-        g.fillStyle(0x5a457a, 0.72);
+      } else if (w.type === 'contusion' || w.type === 'bruise') {
+        g.fillStyle(0x5e3b85, 0.72);
         g.fillCircle(0, 0, 21);
+        g.fillStyle(0x3a2c6b, 0.45);
+        g.fillCircle(5, 4, 12);
+      } else if (w.type === 'conjunctivitis') {
+        // Red inflamed veins & watery pink halo over eye
+        g.fillStyle(0xe84848, 0.34);
+        g.fillEllipse(0, 0, 54, 28);
+        g.lineStyle(2, 0xd42222, 0.9);
+        g.beginPath();
+        g.moveTo(-24, -4);
+        g.lineTo(-10, -2);
+        g.moveTo(-20, 6);
+        g.lineTo(-8, 4);
+        g.moveTo(24, -5);
+        g.lineTo(11, -1);
+        g.moveTo(21, 6);
+        g.lineTo(9, 4);
+        g.strokePath();
+      } else if (w.type === 'scratch') {
+        // 3 diagonal claw/scrape marks
+        g.lineStyle(3, 0xb82424, 0.92);
+        for (const offset of [-10, 0, 10]) {
+          g.beginPath();
+          g.moveTo(offset - 12, -16);
+          g.lineTo(offset + 12, 16);
+          g.strokePath();
+        }
+      } else if (w.type === 'cavity') {
+        // Dark decay pit on tooth
+        g.fillStyle(0x2a1c14, 0.95);
+        g.fillCircle(0, 0, 8);
+        g.lineStyle(2, 0x734b28, 0.9);
+        g.strokeCircle(0, 0, 10);
       }
 
-      // Draw completed suture stitches
       if (w.stitchNodesHit > 0) {
         wv.stitchLines.lineStyle(3, 0x1e2c3d, 1);
         for (let i = 0; i < w.stitchNodesHit; i += 1) {
@@ -539,20 +775,18 @@ export class DoctorMinigameScene extends Phaser.Scene {
         }
       }
 
-      // Toggle stitch target nodes when on suture step
       wv.stitchCircles.forEach((circle, idx) => {
         const show = stepTool === 'suture' && idx === w.stitchNodesHit;
         circle.setVisible(show);
       });
 
-      // Radial progress ring for hold steps
       if (w.stepProgress > 0 && stepTool && stepTool !== 'suture') {
         wv.progressGraphics.lineStyle(5, TOOL_COLORS[stepTool], 1);
         wv.progressGraphics.beginPath();
         wv.progressGraphics.arc(
           0,
           0,
-          38,
+          radius,
           -Math.PI / 2,
           -Math.PI / 2 + Math.PI * 2 * w.stepProgress,
           false,
@@ -580,6 +814,19 @@ export class DoctorMinigameScene extends Phaser.Scene {
     this.trayTitle.setText(t('doctor.scene.trayTitle'));
     this.langBtnText.setText(I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es');
     this.abortBtnText.setText(t('doctor.scene.abort'));
+    this.zeroTolText.setText(t('doctor.scene.zeroToleranceWarn'));
+    this.backBtnText.setText(t('doctor.scene.backToBody'));
+    this.viewSwitchBadge.setText(
+      this.viewMode === 'face' ? t('doctor.scene.viewFace') : t('doctor.scene.viewBody'),
+    );
+
+    const faceRemaining = this.system.getUntreatedCount('face');
+    this.faceHintText.setText(t('doctor.scene.clickFaceHint', { count: faceRemaining }));
+    this.faceHitZone.setStrokeStyle(
+      faceRemaining > 0 ? 3 : 2,
+      faceRemaining > 0 ? 0xf2b450 : 0x58cf85,
+      0.95,
+    );
 
     const stability = this.system.getStability();
     this.stabilityText.setText(`${t('doctor.scene.stability')}: ${stability}%`);
@@ -588,6 +835,11 @@ export class DoctorMinigameScene extends Phaser.Scene {
       stability >= 70 ? 0x58cf85 : stability >= 40 ? 0xf2b450 : 0xea6161,
     );
 
+    this.ecgBpmText.setText(
+      this.system.isDead() ? 'ECG  •  FLATLINE  0 BPM' : 'ECG  •  BPM 78',
+    );
+    this.ecgBpmText.setColor(this.system.isDead() ? '#ff7070' : '#58cf85');
+
     this.children.each((child) => {
       if (child.getData('label') === 'clipboard' && child instanceof Phaser.GameObjects.Text) {
         child.setText(t('doctor.scene.clipboard'));
@@ -595,34 +847,46 @@ export class DoctorMinigameScene extends Phaser.Scene {
     });
 
     const { done, total } = this.system.getProgressCounts();
-    const lines: string[] = [
-      t('doctor.scene.woundsLeft', { done, total }),
-      t('doctor.scene.mistakes', { count: this.system.getMistakes() }),
-      '',
-    ];
+    const lines: string[] = [t('doctor.scene.woundsLeft', { done, total }), ''];
 
-    for (const w of this.system.getWounds()) {
-      const statusMark = w.treated ? '✓' : '•';
-      const stepTool = this.system.getCurrentToolForWound(w);
-      const stepHint = w.treated
-        ? 'OK'
-        : stepTool
-          ? t(`doctor.tool.${stepTool}`)
-          : '';
-      lines.push(
-        `${statusMark} ${t(`injury.${w.type}`)} (${t(w.bodyZoneKey)})`,
-      );
-      if (!w.treated && stepTool) {
-        lines.push(`   → ${stepHint}`);
+    const formatRegion = (region: WoundRegion, titleKey: string) => {
+      const list = this.system.getWoundsByRegion(region);
+      lines.push(`[ ${t(titleKey)} (${list.filter((w) => !w.treated).length}) ]`);
+      if (list.length === 0) {
+        lines.push(`  ✓ ${t('ui.none')}`);
+      } else {
+        for (const w of list) {
+          const mark = w.treated ? '✓' : '•';
+          const stepTool = this.system.getCurrentToolForWound(w);
+          lines.push(`${mark} ${t(`injury.${w.type}`)} (${t(w.bodyZoneKey)})`);
+          if (!w.treated && stepTool) {
+            lines.push(`   → ${t(`doctor.tool.${stepTool}`)}`);
+          }
+        }
       }
-    }
+      lines.push('');
+    };
+
+    formatRegion('body', 'doctor.scene.viewBody');
+    formatRegion('face', 'doctor.scene.viewFace');
     this.clipboardText.setText(lines.join('\n'));
+
+    // Allergy sheet summary inside clinic
+    const sheet = GameState.allergy.getProfile();
+    this.allergyBoxTitle.setText(
+      `${t('doctor.scene.allergiesTitle')} (${sheet.bloodType})`,
+    );
+    this.allergyBoxText.setText(
+      sheet.allergies
+        .map((id) => `• ${t(getAllergenDef(id).nameKey)}`)
+        .join('\n'),
+    );
+
     this.refreshTrayHighlight();
   }
 
   update(_time: number, delta: number): void {
     const dt = delta / 1000;
-    this.mistakeCooldown = Math.max(0, this.mistakeCooldown - dt);
     this.updateEcg(dt);
 
     if (this.finished || !this.activeHoldWound) return;
@@ -638,12 +902,19 @@ export class DoctorMinigameScene extends Phaser.Scene {
     if (dist > 64) return;
 
     const tool = this.system.getSelectedTool();
-    const speed = tool === 'forceps' ? 0.9 : tool === 'antiseptic' ? 1.05 : 1.18;
+    const speed =
+      tool === 'forceps'
+        ? 0.9
+        : tool === 'antiseptic'
+          ? 1.1
+          : tool === 'dental_drill'
+            ? 0.95
+            : 1.25;
     const res = this.system.advanceStepProgress(wv.wound.id, tool, dt * speed);
 
     if (res.status === 'invalid') {
       this.activeHoldWound = null;
-      this.handleMistake(res.expectedTool);
+      this.handleFatalMistake(tool, res.expectedTool);
       return;
     }
 
@@ -665,11 +936,10 @@ export class DoctorMinigameScene extends Phaser.Scene {
 
   private updateEcg(dt: number): void {
     this.ecgTime += dt;
-    this.ecgSpikeTimer = Math.max(0, this.ecgSpikeTimer - dt);
 
     const g = this.ecgGraphics;
     const left = this.scale.width - 296;
-    const top = 160;
+    const top = 148;
     const w = 256;
     const midY = top + 78;
 
@@ -682,18 +952,26 @@ export class DoctorMinigameScene extends Phaser.Scene {
       g.strokePath();
     }
 
-    const critical = this.ecgSpikeTimer > 0 || this.system.getStability() < 40;
-    g.lineStyle(2.5, critical ? 0xea6161 : 0x58cf85, 1);
+    if (this.system.isDead()) {
+      g.lineStyle(3, 0xea6161, 1);
+      g.beginPath();
+      g.moveTo(left, midY);
+      g.lineTo(left + w, midY);
+      g.strokePath();
+      return;
+    }
+
+    g.lineStyle(2.5, 0x58cf85, 1);
     g.beginPath();
 
-    const speed = critical ? 2.4 : 1.3;
+    const speed = 1.3;
     for (let x = 0; x <= w; x += 3) {
       const phase = ((x / 90) - this.ecgTime * speed) % 1;
       const p = phase < 0 ? phase + 1 : phase;
       let yOffset = 0;
       if (p > 0.15 && p < 0.2) yOffset = -6;
       else if (p >= 0.22 && p < 0.25) yOffset = 10;
-      else if (p >= 0.25 && p < 0.29) yOffset = critical ? -54 : -38;
+      else if (p >= 0.25 && p < 0.29) yOffset = -38;
       else if (p >= 0.29 && p < 0.34) yOffset = 20;
       else if (p >= 0.42 && p < 0.52) yOffset = -9;
       if (x === 0) g.moveTo(left + x, midY + yOffset);
@@ -722,64 +1000,92 @@ export class DoctorMinigameScene extends Phaser.Scene {
       return;
     }
 
-    SoundManager.rescue();
+    if (!result.patientDied) {
+      SoundManager.rescue();
+    }
+
     const { width, height } = this.scale;
     this.resultContainer = this.add.container(width / 2, height / 2).setDepth(60);
 
-    const overlay = this.add.rectangle(0, 0, width, height, 0x050a0f, 0.78);
+    const overlay = this.add.rectangle(0, 0, width, height, 0x050a0f, 0.84);
     const card = this.add
-      .rectangle(0, 0, 440, 290, 0x101c26, 0.98)
-      .setStrokeStyle(2, result.failed ? 0xea6161 : 0x57d6be, 0.9);
+      .rectangle(0, 0, 480, 310, 0x101c26, 0.98)
+      .setStrokeStyle(2, result.patientDied ? 0xea6161 : 0x57d6be, 0.95);
 
     const title = this.add
-      .text(0, -96, result.failed ? t('doctor.result.failedTitle') : t('doctor.result.completeTitle'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '20px',
-        fontStyle: 'bold',
-        color: result.failed ? '#ff9d9d' : '#57d6be',
-      })
-      .setOrigin(0.5);
-
-    const summary = this.add
       .text(
         0,
-        -12,
-        [
-          t('doctor.result.grade', { grade: result.grade }),
-          t('doctor.result.hp', { hp: result.hpRestored }),
-          t('doctor.result.stamina', { stamina: result.staminaRestored }),
-          t('doctor.result.cured', { count: result.curedInjuryIds.length }),
-        ].join('\n'),
+        -102,
+        result.patientDied ? t('doctor.result.diedTitle') : t('doctor.result.completeTitle'),
         {
           fontFamily: 'Segoe UI, system-ui, sans-serif',
-          fontSize: '16px',
-          color: '#edf4f9',
-          align: 'center',
-          lineSpacing: 10,
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: result.patientDied ? '#ff7c7c' : '#57d6be',
         },
       )
       .setOrigin(0.5);
 
-    const btnBg = this.add
-      .rectangle(0, 96, 250, 46, 0x57d6be)
-      .setInteractive({ useHandCursor: true });
-    const btnText = this.add
-      .text(0, 96, t('doctor.result.returnBtn'), {
+    const subtitleText = result.patientDied
+      ? t('doctor.result.diedSubtitle')
+      : t('doctor.result.grade', { grade: result.grade });
+
+    const subtitle = this.add
+      .text(0, -64, subtitleText, {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '15px',
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#071a16',
+        color: result.patientDied ? '#ffb8b8' : '#a9d5cc',
       })
       .setOrigin(0.5);
 
-    btnBg.on('pointerover', () => btnBg.setFillStyle(0x7ae8d3));
-    btnBg.on('pointerout', () => btnBg.setFillStyle(0x57d6be));
+    const bodyText = result.patientDied
+      ? t('doctor.result.diedDetail', {
+          wrong: result.fatalWrongTool ? t(`doctor.tool.${result.fatalWrongTool}`) : '?',
+          expected: result.fatalExpectedTool
+            ? t(`doctor.tool.${result.fatalExpectedTool}`)
+            : '?',
+        })
+      : [
+          t('doctor.result.hp', { hp: result.hpRestored }),
+          t('doctor.result.stamina', { stamina: result.staminaRestored }),
+          t('doctor.result.cured', { count: result.curedInjuryIds.length }),
+        ].join('\n');
+
+    const summary = this.add
+      .text(0, -2, bodyText, {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '15px',
+        color: '#edf4f9',
+        align: 'center',
+        lineSpacing: 10,
+        wordWrap: { width: 410 },
+      })
+      .setOrigin(0.5);
+
+    const btnBg = this.add
+      .rectangle(0, 102, 260, 48, result.patientDied ? 0xea6161 : 0x57d6be)
+      .setInteractive({ useHandCursor: true });
+    const btnText = this.add
+      .text(
+        0,
+        102,
+        result.patientDied ? t('doctor.result.restartBtn') : t('doctor.result.returnBtn'),
+        {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: result.patientDied ? '#ffffff' : '#071a16',
+        },
+      )
+      .setOrigin(0.5);
+
     btnBg.on('pointerdown', () => {
       SoundManager.uiClick();
       this.scene.stop('DoctorMinigameScene');
       EventBus.emit('doctor:complete', result);
     });
 
-    this.resultContainer.add([overlay, card, title, summary, btnBg, btnText]);
+    this.resultContainer.add([overlay, card, title, subtitle, summary, btnBg, btnText]);
   }
 }

@@ -7,9 +7,59 @@ export type PartyRole =
   | 'supply_merchant'
   | 'intel_merchant';
 
-export type InjuryType = 'shrapnel' | 'laceration' | 'burn' | 'contusion';
+export type InjuryType =
+  | 'shrapnel'
+  | 'laceration'
+  | 'burn'
+  | 'contusion'
+  | 'conjunctivitis'
+  | 'scratch'
+  | 'cavity'
+  | 'face_burn'
+  | 'bruise';
 
-export type MedicalTool = 'forceps' | 'antiseptic' | 'suture' | 'bandage';
+export type WoundRegion = 'body' | 'face';
+
+export type MedicalTool =
+  | 'forceps'
+  | 'antiseptic'
+  | 'suture'
+  | 'bandage'
+  | 'eyedrops'
+  | 'dental_drill'
+  | 'cold_compress';
+
+export type AllergenId =
+  | 'pine_pollen'
+  | 'rust_dust'
+  | 'toxic_spores'
+  | 'latex'
+  | 'chemical_fumes';
+
+export interface AllergenDefinition {
+  id: AllergenId;
+  nameKey: string;
+  descKey: string;
+  triggersKey: string;
+  linkedItemIds: string[];
+  reactionInjury: InjuryType;
+  damage: number;
+  staminaLoss: number;
+  color: string;
+}
+
+export interface AllergenPatchDef {
+  id: string;
+  allergenId: AllergenId;
+  tileX: number;
+  tileY: number;
+}
+
+export interface PlayerMedicalSheet {
+  patientName: string;
+  bloodType: string;
+  allergies: AllergenId[];
+}
 
 export type MissingPersonFate = 'alive' | 'deceased';
 
@@ -65,6 +115,7 @@ export interface InjuryInstance {
   type: InjuryType;
   severity: 1 | 2;
   bodyZoneKey: string;
+  region: WoundRegion;
 }
 
 export interface PartyMember {
@@ -211,6 +262,7 @@ export interface WoundState {
   id: string;
   injuryId: string | null;
   type: InjuryType;
+  region: WoundRegion;
   bodyZoneKey: string;
   x: number;
   y: number;
@@ -228,6 +280,9 @@ export interface DoctorMinigameResult {
   completed: boolean;
   aborted: boolean;
   failed: boolean;
+  patientDied: boolean;
+  fatalWrongTool?: MedicalTool;
+  fatalExpectedTool?: MedicalTool;
   grade: DoctorGrade;
   stabilityRemaining: number;
   mistakes: number;
@@ -250,6 +305,7 @@ export type ModalState =
   | { type: 'none' }
   | { type: 'inventory' }
   | { type: 'party'; initialTab?: 'squad' | 'cases' }
+  | { type: 'medical_sheet'; isIntro?: boolean }
   | { type: 'npc'; npcId: string }
   | { type: 'person'; personId: string }
   | { type: 'clue'; personId: string; alreadyDiscovered: boolean }
@@ -263,6 +319,7 @@ export interface GameStateSnapshot {
   credits: number;
   toolTier: 1 | 2 | 3;
   injuries: InjuryInstance[];
+  medicalSheet: PlayerMedicalSheet;
   inventory: InventorySlot[];
   equipped: Partial<Record<EquipSlot, string>>;
   currentZone: ZoneId;

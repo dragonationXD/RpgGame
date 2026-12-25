@@ -2,6 +2,7 @@ import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type { ItemCategory } from '../core/types';
+import { getAllergenDef } from '../data/allergies';
 import { getItemDef } from '../data/items';
 import { t } from '../i18n/I18nManager';
 
@@ -98,12 +99,27 @@ export class InventoryModal {
       btn.addEventListener('click', () => {
         const itemId = btn.dataset.use!;
         const def = getItemDef(itemId);
-        if (GameState.useItem(itemId)) {
+        const res = GameState.useItem(itemId);
+        if (res.used) {
           SoundManager.medicalSuccess();
           EventBus.emit('toast:show', {
             message: t('toast.usedItem', { item: def ? t(def.nameKey) : itemId }),
             kind: 'success',
           });
+          if (res.allergicTo) {
+            const alg = getAllergenDef(res.allergicTo);
+            SoundManager.allergyAlert();
+            EventBus.emit('toast:show', {
+              message: t('toast.allergicItemReaction', {
+                item: def ? t(def.nameKey) : itemId,
+                allergen: t(alg.nameKey),
+                damage: alg.damage,
+                injury: t(`injury.${alg.reactionInjury}`),
+              }),
+              kind: 'error',
+              durationMs: 4200,
+            });
+          }
           this.render(container);
         }
       });
@@ -113,12 +129,27 @@ export class InventoryModal {
       btn.addEventListener('click', () => {
         const itemId = btn.dataset.equip!;
         const def = getItemDef(itemId);
-        if (GameState.equipItem(itemId)) {
+        const res = GameState.equipItem(itemId);
+        if (res.equipped) {
           SoundManager.uiClick();
           EventBus.emit('toast:show', {
             message: t('toast.equippedItem', { item: def ? t(def.nameKey) : itemId }),
             kind: 'success',
           });
+          if (res.allergicTo) {
+            const alg = getAllergenDef(res.allergicTo);
+            SoundManager.allergyAlert();
+            EventBus.emit('toast:show', {
+              message: t('toast.allergicItemReaction', {
+                item: def ? t(def.nameKey) : itemId,
+                allergen: t(alg.nameKey),
+                damage: alg.damage,
+                injury: t(`injury.${alg.reactionInjury}`),
+              }),
+              kind: 'error',
+              durationMs: 4200,
+            });
+          }
           this.render(container);
         }
       });

@@ -21,11 +21,14 @@ A sudden structural collapse isolated five field workers across a rugged valley.
 | **Dead Signal Ridge** | SE | Rocky ridge | Collapsed boulders, spark hazard | **Nadia Okafor** (Deceased) |
 | **Quarry Overlook** | N-NE | High rock ledge | Tier-2 boulder (`Reinforced Prybar` req.) | **Tomás Herrera** (Dynamic: Alive or Deceased) |
 
-## 4. Injury & Survival Mechanics
-- The player begins the expedition with `72 / 100 HP`, `100 / 100 Stamina`, and two starting injuries (`shrapnel` and `laceration`) so the Doctor clinic loop is immediately accessible.
+## 4. Injury, Allergy & Survival Mechanics
+- The player begins every expedition with a **Patient Medical & Allergy Sheet** (`M` key, auto-shown on start) listing their blood type and **3 randomized confirmed allergies** drawn from 5 valley allergens (`pine_pollen`, `rust_dust`, `toxic_spores`, `latex`, `chemical_fumes`).
+- **Allergic reactions**: Stepping into a matching allergen patch in the world OR picking up/using/equipping a linked item (e.g. `med_herb` for pollen, `scrap_metal` for rust dust, `bandage`/`work_gloves` for latex, `battery_cell` for chemical fumes) deals HP damage, drains stamina, and inflicts a facial/eye injury.
+- The player begins with `72 / 100 HP`, `100 / 100 Stamina`, and starting body & facial injuries (`shrapnel` on shoulder, `conjunctivitis` on left eye, `cavity` in mouth, and a random facial skin injury) so both views of the Doctor clinic are immediately playable.
 - **Physical labor** consumes stamina (reduced by Mechanic tool upgrades) and carries an injury risk (reduced by tool tier and equipped **Reinforced Work Gloves**).
 - **Environmental hazards** (pulsing steam vents and electrical sparks) deal HP damage and can inflict `burn`, `shrapnel`, or `laceration` injuries.
-- **Emergency extraction**: If HP drops to `0`, the squad extracts Alex back to Base Camp with `30 HP` and `50 Stamina`.
+- **Zero-tolerance surgery**: Making even a single wrong-tool mistake in **Dr. Clara Morales' operating room** kills Alex immediately (flatline) and restarts the expedition.
+- **Emergency extraction**: If field HP drops to `0`, the squad extracts Alex back to Base Camp with `30 HP` and `50 Stamina`.
 - **Stamina regeneration**: Passive recovery occurs while standing still (faster inside Base Camp).
 
 ## 5. Missing Persons Roster

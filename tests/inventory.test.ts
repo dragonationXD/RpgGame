@@ -25,8 +25,8 @@ describe('InventorySystem', () => {
     ]);
     const stats = { hp: 70, maxHp: 100, stamina: 80, maxStamina: 100 };
     const injuries: InjuryInstance[] = [
-      { id: 'inj_1', type: 'shrapnel', severity: 1, bodyZoneKey: 'bodyZone.shoulder' },
-      { id: 'inj_2', type: 'burn', severity: 1, bodyZoneKey: 'bodyZone.chest' },
+      { id: 'inj_1', type: 'shrapnel', severity: 1, bodyZoneKey: 'bodyZone.shoulder', region: 'body' },
+      { id: 'inj_2', type: 'burn', severity: 1, bodyZoneKey: 'bodyZone.chest', region: 'body' },
     ];
 
     const bandRes = inv.useConsumable('bandage', stats, injuries);

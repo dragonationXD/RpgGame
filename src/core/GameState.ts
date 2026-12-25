@@ -1,5 +1,6 @@
 import { EventBus } from './EventBus';
 import type {
+  AllergenId,
   DoctorMinigameResult,
   EquipSlot,
   GameStateSnapshot,
@@ -13,6 +14,8 @@ import {
   PLAYER_SPAWN_TILE,
   tileToWorldCenter,
 } from '../data/worldMap';
+import { AllergySystem } from '../systems/AllergySystem';
+import { isFaceInjuryType } from '../systems/DoctorMinigameSystem';
 import { InventorySystem } from '../systems/InventorySystem';
 import { InvestigationSystem } from '../systems/InvestigationSystem';
 import { PartySystem } from '../systems/PartySystem';
@@ -25,6 +28,21 @@ const BODY_ZONES = [
   'bodyZone.rib',
   'bodyZone.leg',
 ];
+
+const FACE_SKIN_ZONES = [
+  'bodyZone.forehead',
+  'bodyZone.left_cheek',
+  'bodyZone.right_cheek',
+  'bodyZone.nose',
+  'bodyZone.chin',
+  'bodyZone.left_jaw',
+  'bodyZone.right_jaw',
+];
+
+const FACE_EYE_ZONES = ['bodyZone.left_eye', 'bodyZone.right_eye'];
+
+const MAX_BODY_INJURIES = 3;
+const MAX_FACE_INJURIES = 4;
 
 class GameStateClass {
   hp = 72;
@@ -48,9 +66,11 @@ class GameStateClass {
   readonly party = new PartySystem();
   readonly investigation = new InvestigationSystem();
   readonly labor = new PhysicalLaborSystem();
+  readonly allergy = new AllergySystem();
 
   private injuryCounter = 1;
   private victoryShown = false;
+  private medicalSheetIntroShown = false;
 
   constructor() {
     this.resetNewGame(false);
@@ -74,12 +94,23 @@ class GameStateClass {
     this.discoveredCluePersonIds.clear();
     this.purchasedIntelIds.clear();
     this.victoryShown = false;
+    this.medicalSheetIntroShown = false;
     this.injuryCounter = 1;
 
-    // Starting injuries so the player can visit Dr. Clara Morales immediately.
+    // Generate the player's medical & allergy sheet for this expedition.
+    this.allergy.generateProfile(rng);
+
+    // Pick a random starting facial skin condition so every run feels varied.
+    const skinOptions: InjuryType[] = ['scratch', 'face_burn', 'bruise'];
+    const randomSkinType = skinOptions[Math.floor(rng() * skinOptions.length) % skinOptions.length];
+    const randomSkinZone = FACE_SKIN_ZONES[Math.floor(rng() * FACE_SKIN_ZONES.length) % FACE_SKIN_ZONES.length];
+
+    // Starting injuries: 1 body wound + 3 facial wounds (eye, mouth, skin).
     this.injuries = [
       this.createInjury('shrapnel', 1, 'bodyZone.shoulder'),
-      this.createInjury('laceration', 1, 'bodyZone.forearm'),
+      this.createInjury('conjunctivitis', 1, 'bodyZone.left_eye'),
+      this.createInjury('cavity', 1, 'bodyZone.mouth'),
+      this.createInjury(randomSkinType, 1, randomSkinZone),
     ];
 
     this.inventory.reset([
@@ -97,25 +128,94 @@ class GameStateClass {
 
   private createInjury(type: InjuryType, severity: 1 | 2, zoneKey?: string): InjuryInstance {
     const id = `inj_${this.injuryCounter++}`;
-    const bodyZoneKey = zoneKey ?? BODY_ZONES[(this.injuryCounter - 2) % BODY_ZONES.length];
-    return { id, type, severity, bodyZoneKey };
+    const region = isFaceInjuryType(type) ? 'face' : 'body';
+    let bodyZoneKey = zoneKey;
+    if (!bodyZoneKey) {
+      if (type === 'conjunctivitis') {
+        bodyZoneKey = FACE_EYE_ZONES[(this.injuryCounter - 2) % FACE_EYE_ZONES.length];
+      } else if (type === 'cavity') {
+        bodyZoneKey = 'bodyZone.mouth';
+      } else if (region === 'face') {
+        bodyZoneKey = FACE_SKIN_ZONES[(this.injuryCounter - 2) % FACE_SKIN_ZONES.length];
+      } else {
+        bodyZoneKey = BODY_ZONES[(this.injuryCounter - 2) % BODY_ZONES.length];
+      }
+    }
+    return { id, type, severity, bodyZoneKey, region };
   }
 
   addInjury(type: InjuryType, severity: 1 | 2 = 1): InjuryInstance | null {
-    // Cap at 4 simultaneous injuries for clean doctor minigame layout.
-    if (this.injuries.length >= 4) return null;
+    const region = isFaceInjuryType(type) ? 'face' : 'body';
+    const regionCount = this.injuries.filter((i) => i.region === region).length;
+    const cap = region === 'face' ? MAX_FACE_INJURIES : MAX_BODY_INJURIES;
+    if (regionCount >= cap) return null;
     const injury = this.createInjury(type, severity);
     this.injuries.push(injury);
     EventBus.emit('state:changed');
     return injury;
   }
 
+  triggerAllergicReaction(allergenId: AllergenId): {
+    triggered: boolean;
+    damage: number;
+    staminaLoss: number;
+    injury: InjuryInstance | null;
+    emergencyExtract: boolean;
+  } {
+    const def = this.allergy.checkPatchExposure(allergenId);
+    if (!def) {
+      return {
+        triggered: false,
+        damage: 0,
+        staminaLoss: 0,
+        injury: null,
+        emergencyExtract: false,
+      };
+    }
+
+    this.hp = Math.max(0, this.hp - def.damage);
+    this.stamina = Math.max(0, this.stamina - def.staminaLoss);
+
+    let added: InjuryInstance | null = null;
+    const region = isFaceInjuryType(def.reactionInjury) ? 'face' : 'body';
+    const regionCount = this.injuries.filter((i) => i.region === region).length;
+    const cap = region === 'face' ? MAX_FACE_INJURIES : MAX_BODY_INJURIES;
+    if (regionCount < cap) {
+      added = this.createInjury(def.reactionInjury, 1);
+      this.injuries.push(added);
+    }
+
+    const emergencyExtract = this.hp <= 0;
+    if (emergencyExtract) {
+      this.hp = 30;
+      this.stamina = Math.min(this.maxStamina, 50);
+      const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
+      this.playerX = spawn.x;
+      this.playerY = spawn.y;
+      this.currentZone = 'base_camp';
+    }
+
+    EventBus.emit('state:changed');
+    return {
+      triggered: true,
+      damage: def.damage,
+      staminaLoss: def.staminaLoss,
+      injury: added,
+      emergencyExtract,
+    };
+  }
+
   damagePlayer(amount: number, injuryType?: InjuryType): { emergencyExtract: boolean; injury: InjuryInstance | null } {
     this.hp = Math.max(0, this.hp - amount);
     let added: InjuryInstance | null = null;
-    if (injuryType && this.injuries.length < 4) {
-      added = this.createInjury(injuryType, 1);
-      this.injuries.push(added);
+    if (injuryType) {
+      const region = isFaceInjuryType(injuryType) ? 'face' : 'body';
+      const regionCount = this.injuries.filter((i) => i.region === region).length;
+      const cap = region === 'face' ? MAX_FACE_INJURIES : MAX_BODY_INJURIES;
+      if (regionCount < cap) {
+        added = this.createInjury(injuryType, 1);
+        this.injuries.push(added);
+      }
     }
 
     const emergencyExtract = this.hp <= 0;
@@ -142,7 +242,7 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
-  useItem(itemId: string): boolean {
+  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId } {
     const stats = {
       hp: this.hp,
       maxHp: this.maxHp,
@@ -150,23 +250,33 @@ class GameStateClass {
       maxStamina: this.maxStamina,
     };
     const result = this.inventory.useConsumable(itemId, stats, this.injuries);
-    if (!result.used) return false;
+    if (!result.used) return { used: false };
     this.hp = stats.hp;
     this.stamina = stats.stamina;
     if (result.curedInjuryId) {
       this.injuries = this.injuries.filter((i) => i.id !== result.curedInjuryId);
     }
+    const allergen = this.allergy.checkItemExposure(itemId);
+    if (allergen) {
+      this.triggerAllergicReaction(allergen.id);
+      return { used: true, allergicTo: allergen.id };
+    }
     EventBus.emit('state:changed');
-    return true;
+    return { used: true };
   }
 
-  equipItem(itemId: string): boolean {
+  equipItem(itemId: string): { equipped: boolean; allergicTo?: AllergenId } {
     const result = this.inventory.equipItem(itemId, this.equipped);
-    if (!result.equipped) return false;
+    if (!result.equipped) return { equipped: false };
     this.maxStamina = this.party.getMaxStamina(this.equipped);
     this.stamina = Math.min(this.maxStamina, this.stamina + 15);
+    const allergen = this.allergy.checkItemExposure(itemId);
+    if (allergen) {
+      this.triggerAllergicReaction(allergen.id);
+      return { equipped: true, allergicTo: allergen.id };
+    }
     EventBus.emit('state:changed');
-    return true;
+    return { equipped: true };
   }
 
   buyItem(itemId: string, price: number): boolean {
@@ -227,6 +337,14 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
+  shouldShowMedicalSheetIntroOnce(): boolean {
+    if (!this.medicalSheetIntroShown) {
+      this.medicalSheetIntroShown = true;
+      return true;
+    }
+    return false;
+  }
+
   shouldOpenVictoryOnce(): boolean {
     if (!this.victoryShown && this.investigation.isExpeditionComplete()) {
       this.victoryShown = true;
@@ -245,6 +363,7 @@ class GameStateClass {
       credits: this.credits,
       toolTier: this.party.getToolTier(),
       injuries: this.injuries.map((i) => ({ ...i })),
+      medicalSheet: this.allergy.getProfile(),
       inventory: this.inventory.getSlots(),
       equipped: { ...this.equipped },
       currentZone: this.currentZone,

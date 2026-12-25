@@ -70,32 +70,36 @@ f:\RPG_Game
 │   │   ├── es.ts                 # Spanish dictionary
 │   │   └── I18nManager.ts        # Locale manager & t() helper
 │   ├── data/
+│   │   ├── allergies.ts          # 5 allergens & item trigger links
 │   │   ├── items.ts              # Consumables, materials, relics, gear, clues
 │   │   ├── party.ts              # 5-person squad & tool upgrade recipes
 │   │   ├── npcs.ts               # Base Camp NPCs & shop/intel catalogs
 │   │   ├── missingPersons.ts     # 5 missing people (alive/deceased/dynamic)
-│   │   └── worldMap.ts           # 60x45 tilemap, zones, pickups, obstacles, hazards
+│   │   └── worldMap.ts           # 60x45 tilemap, zones, pickups, obstacles, hazards, allergens
 │   ├── systems/                  # Pure, unit-testable headless RPG logic
+│   │   ├── AllergySystem.ts
 │   │   ├── InventorySystem.ts
 │   │   ├── PartySystem.ts
 │   │   ├── InvestigationSystem.ts
 │   │   ├── PhysicalLaborSystem.ts
 │   │   └── DoctorMinigameSystem.ts
 │   ├── assets/
-│   │   └── TextureGenerator.ts   # Procedural Canvas texture generator
+│   │   └── TextureGenerator.ts   # Procedural Canvas texture generator (incl. face close-up)
 │   ├── scenes/
 │   │   ├── BootScene.ts          # Generates textures -> TitleScene
 │   │   ├── TitleScene.ts         # Bilingual title & start screen
-│   │   ├── WorldScene.ts         # Exploration, F pickup/labor, I interact
-│   │   └── DoctorMinigameScene.ts# Doctor POV surgical healing minigame
+│   │   ├── WorldScene.ts         # Exploration, F pickup/labor, I interact, allergen hazards
+│   │   └── DoctorMinigameScene.ts# Doctor POV surgical minigame (body + face zoom, fatal errors)
 │   └── ui/
-│       ├── UIManager.ts          # Modal router & global hotkeys (E, P, L, Esc)
+│       ├── UIManager.ts          # Modal router & global hotkeys (E, P, M, L, Esc)
 │       ├── HudView.ts            # Vitals, injuries, minimap, action strip
 │       ├── InventoryModal.ts     # Inventory UI (E)
+│       ├── MedicalSheetModal.ts  # Patient Medical & Allergy Sheet UI (M)
 │       ├── PartyDossierModal.ts  # 5-member squad & cases UI (P)
 │       ├── DialogueModal.ts      # NPCs, shops, mechanic, person resolution
 │       └── ToastManager.ts       # Non-blocking notification toasts
 └── tests/
+    ├── allergy.test.ts
     ├── i18n.test.ts
     ├── inventory.test.ts
     ├── investigation.test.ts
@@ -108,10 +112,12 @@ f:\RPG_Game
 - `I`: Interact with nearby NPC, missing person, or clue (`WorldScene`).
 - `E`: Toggle Inventory modal (**centralized in `UIManager`**).
 - `P` / `Tab`: Toggle Squad & Cases Dossier modal (**centralized in `UIManager`**).
+- `M`: Toggle Patient Medical & Allergy Sheet modal (**centralized in `UIManager`**).
 - `L`: Toggle EN/ES language live (`UIManager`, `TitleScene`, `DoctorMinigameScene`).
 - `Esc`: Close active modal (`UIManager`).
-- `1–4`: Select surgical instrument inside `DoctorMinigameScene`.
-- Never attach duplicate global `E`/`P`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `WorldScene` sets `modalBlocked = true` and zeroes player velocity.
+- `1–7`: Select surgical instrument inside `DoctorMinigameScene`.
+- `Click Face` / `Backspace`: Zoom into Alex's centered face view / return to body view inside `DoctorMinigameScene`.
+- Never attach duplicate global `E`/`P`/`M`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `WorldScene` sets `modalBlocked = true` and zeroes player velocity.
 
 ## 7. Extending the Game
 - **Add an item**: Define it in `src/data/items.ts`, add `item.<id>.name` & `item.<id>.desc` in both `en.ts` and `es.ts`, optionally add to a merchant in `src/data/npcs.ts` or `WORLD_PICKUPS` in `src/data/worldMap.ts`.
