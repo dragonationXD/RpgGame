@@ -253,7 +253,16 @@ class GameStateClass {
   }
 
   getMovementSpeedMultiplier(): number {
-    return this.party.getLegSpeedMultiplier(this.permanentLosses.lostLimbs);
+    let mult = this.party.getLegSpeedMultiplier(this.permanentLosses.lostLimbs);
+    const hasInfectedLeg = this.injuries.some(
+      (i) =>
+        i.type === 'limb_infection' &&
+        (i.bodyZoneKey === 'bodyZone.left_leg' || i.bodyZoneKey === 'bodyZone.right_leg'),
+    );
+    if (hasInfectedLeg) {
+      mult *= 0.85;
+    }
+    return mult;
   }
 
   getLaborDurationMultiplier(): number {
@@ -399,6 +408,26 @@ class GameStateClass {
 
   applyDoctorResult(result: DoctorMinigameResult): void {
     this.inDoctorMinigame = false;
+    if (result.aborted) {
+      // Persist any limb infections caused before aborting surgery
+      for (const inf of result.persistedInfections) {
+        const existing = inf.injuryId
+          ? this.injuries.find((i) => i.id === inf.injuryId)
+          : undefined;
+        if (existing) {
+          existing.type = 'limb_infection';
+        } else if (
+          !this.injuries.some(
+            (i) => i.type === 'limb_infection' && i.bodyZoneKey === inf.zoneKey,
+          )
+        ) {
+          this.injuries.push(this.createInjury('limb_infection', 1, inf.zoneKey));
+        }
+      }
+      EventBus.emit('state:changed');
+      return;
+    }
+
     if (!result.aborted) {
       this.hp = Math.min(this.maxHp, this.hp + result.hpRestored);
       this.stamina = Math.min(this.maxStamina, this.stamina + result.staminaRestored);

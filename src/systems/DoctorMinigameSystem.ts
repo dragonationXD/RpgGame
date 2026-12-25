@@ -19,6 +19,7 @@ export const WOUND_STEP_PIPELINE: Record<InjuryType, MedicalTool[]> = {
   burn: ['antiseptic', 'bandage'],
   contusion: ['antiseptic', 'bandage'],
   allergic_rash: ['cold_compress', 'antiseptic'],
+  limb_infection: ['antiseptic', 'bandage'],
   // Facial wounds
   conjunctivitis: ['eyedrops'],
   scratch: ['antiseptic', 'bandage'],
@@ -47,12 +48,12 @@ export const BODY_WOUND_ANCHORS: Array<{
   consequence: SurgicalConsequence;
   targetPart?: LimbPart;
 }> = [
-  { x: 528, y: 386, zoneKey: 'bodyZone.left_arm', consequence: 'lose_limb', targetPart: 'left_arm' },
-  { x: 752, y: 386, zoneKey: 'bodyZone.right_arm', consequence: 'lose_limb', targetPart: 'right_arm' },
+  { x: 528, y: 386, zoneKey: 'bodyZone.left_arm', consequence: 'infect_limb', targetPart: 'left_arm' },
+  { x: 752, y: 386, zoneKey: 'bodyZone.right_arm', consequence: 'infect_limb', targetPart: 'right_arm' },
   { x: 640, y: 358, zoneKey: 'bodyZone.chest', consequence: 'fatal' },
   { x: 640, y: 421, zoneKey: 'bodyZone.rib', consequence: 'fatal' },
-  { x: 601, y: 542, zoneKey: 'bodyZone.left_leg', consequence: 'lose_limb', targetPart: 'left_leg' },
-  { x: 679, y: 542, zoneKey: 'bodyZone.right_leg', consequence: 'lose_limb', targetPart: 'right_leg' },
+  { x: 601, y: 542, zoneKey: 'bodyZone.left_leg', consequence: 'infect_limb', targetPart: 'left_leg' },
+  { x: 679, y: 542, zoneKey: 'bodyZone.right_leg', consequence: 'infect_limb', targetPart: 'right_leg' },
 ];
 
 /** Anatomically aligned with patient_face_closeup (460x440) centered at (640, 355). */
@@ -99,10 +100,12 @@ export function getConsequenceForZone(
   if (type === 'cavity') {
     return { consequence: 'lose_tooth', targetPart: 'tooth' };
   }
-  if (zoneKey === 'bodyZone.left_arm') return { consequence: 'lose_limb', targetPart: 'left_arm' };
-  if (zoneKey === 'bodyZone.right_arm') return { consequence: 'lose_limb', targetPart: 'right_arm' };
-  if (zoneKey === 'bodyZone.left_leg') return { consequence: 'lose_limb', targetPart: 'left_leg' };
-  if (zoneKey === 'bodyZone.right_leg') return { consequence: 'lose_limb', targetPart: 'right_leg' };
+  const isInfected = type === 'limb_infection';
+  const limbConsequence: SurgicalConsequence = isInfected ? 'lose_limb' : 'infect_limb';
+  if (zoneKey === 'bodyZone.left_arm') return { consequence: limbConsequence, targetPart: 'left_arm' };
+  if (zoneKey === 'bodyZone.right_arm') return { consequence: limbConsequence, targetPart: 'right_arm' };
+  if (zoneKey === 'bodyZone.left_leg') return { consequence: limbConsequence, targetPart: 'left_leg' };
+  if (zoneKey === 'bodyZone.right_leg') return { consequence: limbConsequence, targetPart: 'right_leg' };
   return { consequence: 'fatal' };
 }
 
@@ -480,7 +483,8 @@ export class DoctorMinigameSystem {
    * - Vital wounds (chest, rib, facial skin): immediately fatal.
    * - Eye (conjunctivitis): permanently loses that eye (survives).
    * - Tooth (cavity): permanently loses a tooth (survives).
-   * - Limb (left/right arm or leg): permanently loses that limb (survives).
+   * - Limb (1st mistake): infects that limb (antiseptic -> bandage to save it).
+   * - Infected limb (2nd mistake): permanently amputates that limb (survives).
    */
   registerWoundMistake(
     woundId: string,
@@ -494,6 +498,20 @@ export class DoctorMinigameSystem {
     }
 
     this.mistakes += 1;
+
+    if (wound.consequence === 'infect_limb') {
+      wound.type = 'limb_infection';
+      wound.consequence = 'lose_limb';
+      wound.steps = [...WOUND_STEP_PIPELINE.limb_infection];
+      wound.currentStepIndex = 0;
+      wound.stepProgress = 0;
+      wound.stitchNodesHit = 0;
+      wound.treated = false;
+      wound.lost = false;
+      this.stability = Math.max(20, this.stability - 15);
+      return { fatal: false, consequence: 'infect_limb', lostPart: wound.targetPart };
+    }
+
     wound.lost = true;
     wound.treated = true;
     wound.stepProgress = 0;
@@ -566,6 +584,10 @@ export class DoctorMinigameSystem {
     const { done, total } = this.getProgressCounts();
     const grade = this.getGrade();
 
+    const persistedInfections = this.wounds
+      .filter((w) => !w.treated && w.type === 'limb_infection')
+      .map((w) => ({ injuryId: w.injuryId, zoneKey: w.bodyZoneKey }));
+
     if (aborted) {
       return {
         completed: false,
@@ -575,6 +597,7 @@ export class DoctorMinigameSystem {
         lostEyes: [],
         lostTeethGained: 0,
         lostLimbs: [],
+        persistedInfections,
         grade: 'C',
         stabilityRemaining: this.stability,
         mistakes: this.mistakes,
@@ -597,6 +620,7 @@ export class DoctorMinigameSystem {
         lostEyes: [...this.sessionLostEyes],
         lostTeethGained: this.sessionLostTeeth,
         lostLimbs: [...this.sessionLostLimbs],
+        persistedInfections: [],
         grade: 'C',
         stabilityRemaining: 0,
         mistakes: this.mistakes,
@@ -632,6 +656,7 @@ export class DoctorMinigameSystem {
       lostEyes: [...this.sessionLostEyes],
       lostTeethGained: this.sessionLostTeeth,
       lostLimbs: [...this.sessionLostLimbs],
+      persistedInfections: [],
       grade,
       stabilityRemaining: this.stability,
       mistakes: this.mistakes,

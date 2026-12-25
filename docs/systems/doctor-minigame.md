@@ -19,6 +19,7 @@ All rules live in `src/systems/DoctorMinigameSystem.ts` (tested in `tests/doctor
 | `burn` | `antiseptic` → `bandage` | Disinfect and apply sterile gauze. |
 | `contusion` | `antiseptic` → `bandage` | Disinfect and wrap cleanly. |
 | `allergic_rash` | `cold_compress` → `antiseptic` | Soothes whole-body allergic hives and disinfects irritated skin. |
+| `limb_infection` | `antiseptic` → `bandage` | Infected extremity caused by a surgical mistake; treat cleanly to avoid amputation. |
 
 ### Facial Wounds (Inside Face Close-Up)
 | Injury Type | Location | Required Tool Sequence |
@@ -42,14 +43,15 @@ All rules live in `src/systems/DoctorMinigameSystem.ts` (tested in `tests/doctor
 7. **`[7]` Cold Pack**: Hold over a facial burn, bruise, or allergic rash to reduce swelling and heat.
 
 ## Anatomical Surgical Error Consequences
-The header warns **`⚠ VITAL=FATAL | EYE/TOOTH/LIMB=LOSS`** and each clipboard entry displays its risk tag (`[FATAL]`, `[LIMB]`, `[EYE]`, `[TOOTH]`):
+The header warns **`⚠ VITAL=FATAL | LIMB: INFECT→AMPUTATE`** and each clipboard entry displays its risk tag (`[FATAL]`, `[EYE]`, `[TOOTH]`, `[INFECT]`, `[AMPUTATE]`):
 
 | Wound Location | Mistake Consequence | Gameplay Impact |
 | --- | --- | --- |
 | **Vital (`chest`, `rib`, facial skin)** | **Instant Death (Fatal)** | ECG flatlines (`0 BPM`), `PATIENT DECEASED` screen, new expedition reset. |
 | **Eye (`left_eye` / `right_eye`)** | **Permanent Eye Loss** | Patient survives; eyepatch/scar drawn on face; permanent peripheral darkness on that side (**both lost = pitch-black total blindness & blinded minimap**). |
 | **Tooth (`cavity`)** | **Permanent Tooth Loss** | Patient survives; visible black gap appears in the mouth inside clinic view; tracked in Medical Sheet. |
-| **Limb (`left_arm`, `right_arm`, `left_leg`, `right_leg`)** | **Permanent Limb Loss** | Patient survives; amputation bandage drawn on body; **lost arm**: +35% labor stamina cost & +45% clear time; **lost leg**: 68% speed (42% if both lost). |
+| **Limb — 1st Mistake** | **Limb Infection (`limb_infection`)** | Does **not** amputate yet; wound turns infected (`antiseptic` → `bandage` to save it). Infected leg slows speed to 85%. Persists if surgery is aborted. |
+| **Infected Limb — 2nd Mistake** | **Permanent Limb Loss** | Patient survives; amputation bandage drawn on body; **lost arm**: +35% labor stamina cost & +45% clear time; **lost leg**: 68% speed (42% if both lost). |
 
 ## Completion Rewards (Zero Mistakes)
 - Completing all body and face wounds without any error awards **Grade `S`**, restores **100% missing HP** (min 20 if damaged), restores **+60 Stamina**, and cures all treated injuries.

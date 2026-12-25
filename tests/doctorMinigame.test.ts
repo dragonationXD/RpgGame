@@ -80,7 +80,7 @@ describe('DoctorMinigameSystem', () => {
     expect(sys.buildResult(false).curedInjuryIds).toEqual(['f1', 'f2', 'f3', 'f4', 'f5']);
   });
 
-  it('causes permanent eye, tooth, or limb loss instead of death on non-vital surgical mistakes', () => {
+  it('infects a limb on the 1st mistake and amputates only on a 2nd mistake', () => {
     const injuries: InjuryInstance[] = [
       { id: 'e1', type: 'conjunctivitis', severity: 1, bodyZoneKey: 'bodyZone.left_eye', region: 'face' },
       { id: 't1', type: 'cavity', severity: 1, bodyZoneKey: 'bodyZone.mouth', region: 'face' },
@@ -97,13 +97,27 @@ describe('DoctorMinigameSystem', () => {
     expect(toothMistake.fatal).toBe(false);
     expect(toothMistake.lostPart).toBe('tooth');
 
-    const armMistake = sys.registerWoundMistake('wound_3', 'eyedrops', 'forceps');
-    expect(armMistake.fatal).toBe(false);
-    expect(armMistake.lostPart).toBe('left_arm');
+    // 1st mistake on left arm -> infects it (does NOT lose limb yet!)
+    const armInfect = sys.registerWoundMistake('wound_3', 'eyedrops', 'forceps');
+    expect(armInfect.fatal).toBe(false);
+    expect(armInfect.consequence).toBe('infect_limb');
+    expect(armInfect.lostPart).toBe('left_arm');
+    expect(sys.getWound('wound_3')?.type).toBe('limb_infection');
+    expect(sys.getWound('wound_3')?.treated).toBe(false);
+    expect(sys.buildResult(false).lostLimbs).toEqual([]);
 
-    const legMistake = sys.registerWoundMistake('wound_4', 'dental_drill', 'antiseptic');
-    expect(legMistake.fatal).toBe(false);
-    expect(legMistake.lostPart).toBe('right_leg');
+    // Treating the infected arm properly saves it!
+    expect(sys.advanceStepProgress('wound_3', 'antiseptic', 1).status).toBe('step_complete');
+    expect(sys.advanceStepProgress('wound_3', 'bandage', 1).status).toBe('wound_complete');
+    expect(sys.buildResult(false).lostLimbs).toEqual([]);
+
+    // 1st mistake on right leg -> infects it; 2nd mistake -> amputates it!
+    const legInfect = sys.registerWoundMistake('wound_4', 'dental_drill', 'antiseptic');
+    expect(legInfect.consequence).toBe('infect_limb');
+    const legAmputate = sys.registerWoundMistake('wound_4', 'eyedrops', 'antiseptic');
+    expect(legAmputate.fatal).toBe(false);
+    expect(legAmputate.consequence).toBe('lose_limb');
+    expect(legAmputate.lostPart).toBe('right_leg');
 
     expect(sys.isDead()).toBe(false);
     expect(sys.isComplete()).toBe(true);
@@ -112,7 +126,7 @@ describe('DoctorMinigameSystem', () => {
     expect(res.patientDied).toBe(false);
     expect(res.lostEyes).toEqual(['left_eye']);
     expect(res.lostTeethGained).toBe(1);
-    expect(res.lostLimbs).toEqual(['left_arm', 'right_leg']);
+    expect(res.lostLimbs).toEqual(['right_leg']);
 
     // Verify gameplay penalties when persisted into GameState
     GameState.resetNewGame(false);
@@ -120,7 +134,7 @@ describe('DoctorMinigameSystem', () => {
     GameState.applyDoctorResult(res);
     expect(GameState.permanentLosses.lostEyes).toContain('left_eye');
     expect(GameState.permanentLosses.lostTeeth).toBe(1);
-    expect(GameState.permanentLosses.lostLimbs).toEqual(['left_arm', 'right_leg']);
+    expect(GameState.permanentLosses.lostLimbs).toEqual(['right_leg']);
     expect(GameState.getMovementSpeedMultiplier()).toBeLessThan(speedBefore);
 
     const party = new PartySystem();
@@ -129,6 +143,28 @@ describe('DoctorMinigameSystem', () => {
     const normalCost = labor.previewObstacle(obs, 100, party, {}, []).staminaCost;
     const oneArmCost = labor.previewObstacle(obs, 100, party, {}, ['left_arm']).staminaCost;
     expect(oneArmCost).toBeGreaterThan(normalCost);
+  });
+
+  it('persists limb infection and slows movement if surgery is aborted after infecting a leg', () => {
+    GameState.resetNewGame(false);
+    const inj: InjuryInstance = {
+      id: 'inj_leg',
+      type: 'laceration',
+      severity: 1,
+      bodyZoneKey: 'bodyZone.left_leg',
+      region: 'body',
+    };
+    GameState.injuries = [inj];
+    const sys = new DoctorMinigameSystem(GameState.injuries, 80, 100);
+    expect(sys.registerWoundMistake('wound_1', 'eyedrops', 'antiseptic').consequence).toBe('infect_limb');
+
+    const abortedRes = sys.buildResult(true);
+    expect(abortedRes.aborted).toBe(true);
+    expect(abortedRes.persistedInfections).toHaveLength(1);
+
+    GameState.applyDoctorResult(abortedRes);
+    expect(GameState.injuries.some((i) => i.id === 'inj_leg' && i.type === 'limb_infection')).toBe(true);
+    expect(GameState.getMovementSpeedMultiplier()).toBeCloseTo(0.85, 2);
   });
 
   it('kills the patient immediately on a vital surgical mistake', () => {

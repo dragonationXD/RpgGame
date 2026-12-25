@@ -707,7 +707,23 @@ export class DoctorMinigameScene extends Phaser.Scene {
       return;
     }
 
-    // Non-fatal permanent loss (eye, tooth, or limb)
+    // Non-fatal surgical consequence (infection, or permanent loss of eye/tooth/limb)
+    if (outcome.consequence === 'infect_limb' && outcome.lostPart) {
+      SoundManager.allergyAlert();
+      this.ecgSpikeTimer = 0.75;
+      this.cameras.main.shake(200, 0.01);
+      this.cameras.main.flash(200, 175, 200, 45);
+      const msg = t('doctor.err.infectedLimb', {
+        wrong: t(`doctor.tool.${wrongTool}`),
+        tool: expectedTool ? t(`doctor.tool.${expectedTool}`) : '?',
+        part: t(`loss.${outcome.lostPart}`),
+      });
+      this.refreshWoundVisuals();
+      this.refreshAllTexts();
+      this.showFeedback(msg, '#f2d05c');
+      return;
+    }
+
     SoundManager.injury();
     this.ecgSpikeTimer = 0.85;
     this.cameras.main.shake(240, 0.012);
@@ -852,6 +868,15 @@ export class DoctorMinigameScene extends Phaser.Scene {
         for (const [hx, hy, hr] of hives) {
           g.fillCircle(hx, hy, hr);
         }
+      } else if (w.type === 'limb_infection') {
+        // Inflamed necrotic infection patch (must be cleaned with antiseptic & bandaged!)
+        g.fillStyle(0x6e8a2e, 0.65);
+        g.fillCircle(0, 0, 26);
+        g.fillStyle(0xc8d948, 0.55);
+        g.fillCircle(-6, -4, 10);
+        g.fillCircle(8, 6, 8);
+        g.lineStyle(3, 0xa82020, 0.92);
+        g.strokeCircle(0, 0, 26);
       } else if (w.type === 'conjunctivitis') {
         // Red inflamed veins & watery pink halo over eye
         g.fillStyle(0xe84848, 0.34);
@@ -984,7 +1009,9 @@ export class DoctorMinigameScene extends Phaser.Scene {
                 ? t('doctor.risk.eye')
                 : w.consequence === 'lose_tooth'
                   ? t('doctor.risk.tooth')
-                  : t('doctor.risk.limb');
+                  : w.consequence === 'infect_limb'
+                    ? t('doctor.risk.infect')
+                    : t('doctor.risk.amputate');
           const stepTool = this.system.getCurrentToolForWound(w);
           lines.push(`${mark} ${t(`injury.${w.type}`)} [${riskTag}]`);
           if (!w.treated && stepTool) {

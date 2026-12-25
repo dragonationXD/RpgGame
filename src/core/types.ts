@@ -13,6 +13,7 @@ export type InjuryType =
   | 'burn'
   | 'contusion'
   | 'allergic_rash'
+  | 'limb_infection'
   | 'conjunctivitis'
   | 'scratch'
   | 'cavity'
@@ -25,7 +26,7 @@ export type EyeSide = 'left_eye' | 'right_eye';
 
 export type LimbPart = 'left_arm' | 'right_arm' | 'left_leg' | 'right_leg';
 
-export type SurgicalConsequence = 'fatal' | 'lose_eye' | 'lose_tooth' | 'lose_limb';
+export type SurgicalConsequence = 'fatal' | 'lose_eye' | 'lose_tooth' | 'infect_limb' | 'lose_limb';
 
 export interface PermanentLosses {
   lostEyes: EyeSide[];
@@ -304,6 +305,7 @@ export interface DoctorMinigameResult {
   lostEyes: EyeSide[];
   lostTeethGained: number;
   lostLimbs: LimbPart[];
+  persistedInfections: Array<{ injuryId: string | null; zoneKey: string }>;
   grade: DoctorGrade;
   stabilityRemaining: number;
   mistakes: number;

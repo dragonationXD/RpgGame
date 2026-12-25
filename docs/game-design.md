@@ -31,7 +31,7 @@ A sudden structural collapse isolated five field workers across a rugged valley.
   - Active `conjunctivitis` blurs the field canvas and adds watery red peripheral irritation.
   - Losing **one eye** darkens that peripheral side.
   - Losing **both eyes** causes **Total Blindness** (pitch-black world canvas and blacked-out minimap).
-- **Surgical consequences**: In **Dr. Clara Morales' operating room**, wrong-tool mistakes on **vital wounds** (`chest`, `rib`, facial skin) are **FATAL**; mistakes on an **eye** lose that eye, on a **tooth** lose a tooth, and on a **limb** (`left_arm`, `right_arm`, `left_leg`, `right_leg`) amputate that limb permanently (slower movement for lost legs, higher labor stamina/duration for lost arms).
+- **Surgical consequences**: In **Dr. Clara Morales' operating room**, wrong-tool mistakes on **vital wounds** (`chest`, `rib`, facial skin) are **FATAL**; mistakes on an **eye** lose that eye, on a **tooth** lose a tooth, and on a **limb** (`left_arm`, `right_arm`, `left_leg`, `right_leg`) **infect it first** (`limb_infection`: `antiseptic` → `bandage` to save it, slowing movement if on a leg). Making a mistake on an **already-infected** limb causes permanent amputation (slower movement for lost legs, higher labor stamina/duration for lost arms).
 - **Emergency extraction**: If field HP drops to `0`, the squad extracts Alex back to Base Camp with `30 HP` and `50 Stamina`.
 - **Stamina regeneration**: Passive recovery occurs while standing still (faster inside Base Camp).
 
