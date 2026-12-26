@@ -514,6 +514,11 @@ class GameStateClass {
       return { emergencyExtract: false };
     }
 
+    // Persist items consumed during the strategic battle
+    for (const used of result.consumedItems) {
+      this.inventory.removeItem(used.itemId, used.quantity);
+    }
+
     if (result.won) {
       this.defeatedEnemyIds.add(result.enemyId);
       this.credits += result.rewardCredits;

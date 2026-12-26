@@ -68,14 +68,14 @@ flowchart TD
      - `InvestigationSystem`
      - `PhysicalLaborSystem`
      - `DoctorMinigameSystem`
-     - `CombatSystem` (Mortal Kombat–inspired 2D fighting engine)
+     - `CombatSystem` (Final Fantasy–inspired ATB strategic RPG battle engine)
 
 4. **Phaser v4.3.0 Scenes (`src/scenes/`)**
    - `BootScene`: Generates all textures into Phaser's texture manager via `TextureGenerator.generateAll(this)`.
    - `TitleScene`: Animated atmospheric entry screen with bilingual premise, live `ES/EN` toggle, and controls summary.
    - `WorldScene`: Renders tilemap, camp landmarks, NPCs, missing persons, pickups, clues, clearable obstacles, pulsing hazards, Arcade Physics colliders, and floating `[F]`/`[I]` prompts.
    - `DoctorMinigameScene`: Full-screen Doctor POV operating clinic launched while `WorldScene` is paused.
-   - `CombatScene`: Side-view Mortal Kombat–inspired 2D fighting arena (launched from `WorldScene` when encountering patrolling rivals). Uses `FighterRenderer.ts` for articulated poses, permanent-loss reflection, metal prosthetics, ice blocks, and X-Ray/Fatality sequences.
+   - `CombatScene`: Side-view Final Fantasy–inspired ATB strategic battle scene with the 3-hero squad (**Alex Mercer**, **Elena Vance**, **Marcus Cole**), Wait-mode ATB gauges, elemental weaknesses/resistances, Libra Scan, Limit Breaks, real inventory item usage, and classic blue-gradient menus.
 
 5. **DOM UI Layer (`src/ui/`)**
    - Renders crisp, accessible, bilingual HTML/CSS overlays over the canvas (`HudView`, `InventoryModal`, `PartyDossierModal`, `DialogueModal`, `ToastManager`).

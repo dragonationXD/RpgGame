@@ -176,6 +176,61 @@ class SoundManagerClass {
     this.playTone(660, 0.12, 'triangle', 0.075, 880);
     this.playTone(990, 0.18, 'sine', 0.075, 1175, 0.09);
   }
+
+  combatCursor(): void {
+    this.playTone(780, 0.04, 'triangle', 0.04, 960);
+  }
+
+  combatConfirm(): void {
+    this.playTone(660, 0.07, 'triangle', 0.055, 880);
+    this.playTone(990, 0.09, 'sine', 0.05, 1080, 0.05);
+  }
+
+  combatSlash(): void {
+    this.playTone(420, 0.09, 'sawtooth', 0.075, 110);
+    this.playTone(180, 0.12, 'square', 0.045, 70, 0.03);
+  }
+
+  combatFire(): void {
+    this.playTone(210, 0.22, 'sawtooth', 0.075, 78);
+    this.playTone(340, 0.18, 'triangle', 0.05, 120, 0.05);
+  }
+
+  combatShock(): void {
+    this.playTone(920, 0.06, 'square', 0.05, 420);
+    this.playTone(1240, 0.06, 'sawtooth', 0.05, 580, 0.05);
+    this.playTone(760, 0.09, 'square', 0.05, 290, 0.1);
+  }
+
+  combatHeal(): void {
+    this.playTone(523.25, 0.14, 'sine', 0.06);
+    this.playTone(659.25, 0.14, 'sine', 0.06, undefined, 0.07);
+    this.playTone(783.99, 0.14, 'sine', 0.06, undefined, 0.14);
+    this.playTone(1046.5, 0.24, 'triangle', 0.065, undefined, 0.21);
+  }
+
+  combatScan(): void {
+    this.playTone(640, 0.12, 'sine', 0.055, 1280);
+    this.playTone(960, 0.16, 'triangle', 0.05, 1520, 0.1);
+  }
+
+  combatLimitBreak(): void {
+    this.playTone(261.6, 0.28, 'sawtooth', 0.08, 523.25);
+    this.playTone(329.6, 0.28, 'sawtooth', 0.07, 659.25, 0.04);
+    this.playTone(392.0, 0.34, 'triangle', 0.08, 783.99, 0.08);
+  }
+
+  combatVictoryFanfare(): void {
+    this.playTone(523.25, 0.1, 'triangle', 0.075);
+    this.playTone(523.25, 0.1, 'triangle', 0.075, undefined, 0.12);
+    this.playTone(523.25, 0.1, 'triangle', 0.075, undefined, 0.24);
+    this.playTone(523.25, 0.26, 'triangle', 0.085, undefined, 0.36);
+    this.playTone(415.3, 0.26, 'triangle', 0.08, undefined, 0.64);
+    this.playTone(466.16, 0.26, 'triangle', 0.08, undefined, 0.92);
+    this.playTone(523.25, 0.16, 'triangle', 0.085, undefined, 1.2);
+    this.playTone(466.16, 0.12, 'triangle', 0.075, undefined, 1.38);
+    this.playTone(523.25, 0.55, 'triangle', 0.095, undefined, 1.52);
+  }
 }
 
 export const SoundManager = new SoundManagerClass();

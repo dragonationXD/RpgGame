@@ -720,7 +720,7 @@ export class WorldScene extends Phaser.Scene {
             this.enemySprites.splice(idx, 1);
           }
           SoundManager.rescue();
-          const key = result.performedFatality ? 'toast.combatWinFatality' : 'toast.combatWin';
+          const key = result.weaknessesHit >= 2 ? 'toast.combatWinTactical' : 'toast.combatWin';
           EventBus.emit('toast:show', {
             message: t(key, {
               name: fighterName,

@@ -3,100 +3,127 @@ import { EventBus } from '../core/EventBus';
 import { GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type {
+  CombatElement,
   CombatLaunchData,
   CombatMode,
   CombatResult,
+  CombatSkillDef,
+  CombatStatusId,
   EnemyFighterId,
   ZoneId,
 } from '../core/types';
-import { ENEMY_LIST, getFighterDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
 import { I18nManager, t } from '../i18n/I18nManager';
 import {
-  ARENA_FLOOR_Y,
-  ARENA_WIDTH,
   CombatSystem,
-  emptyCombatInput,
-  MAX_METER,
+  MAX_ATB,
+  MAX_LIMIT,
   type CombatEvent,
-  type CombatInput,
-  type CombatProjectile,
 } from '../systems/CombatSystem';
-import { drawFighter } from './FighterRenderer';
+import { drawBattleUnit, type BattleAnimState } from './FighterRenderer';
 
-interface SparkParticle {
+interface FloatingText {
+  text: string;
   x: number;
   y: number;
-  vx: number;
   vy: number;
   life: number;
   maxLife: number;
+  color: string;
   size: number;
+}
+
+interface SpellEffect {
+  kind: CombatElement;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
   color: number;
 }
 
-const ZONE_FOR_ENEMY: Record<EnemyFighterId, ZoneId> = {
-  scorch: 'sunken_highway',
-  frostbite: 'whispering_pines',
-  volt: 'rusted_foundry',
-  ironjaw: 'quarry_overlook',
-  shade: 'dead_signal_ridge',
+interface UnitSlotPos {
+  x: number;
+  y: number;
+}
+
+type MenuMode = 'root' | 'skills' | 'items' | 'target_enemy' | 'target_ally';
+
+interface MenuOption {
+  label: string;
+  sub?: string;
+  enabled: boolean;
+  isGold?: boolean;
+  action: () => void;
+}
+
+const HERO_POSITIONS: UnitSlotPos[] = [
+  { x: 920, y: 268 },
+  { x: 985, y: 344 },
+  { x: 1050, y: 420 },
+];
+
+const ENEMY_POSITIONS: UnitSlotPos[] = [
+  { x: 310, y: 300 },
+  { x: 255, y: 404 },
+];
+
+const ELEMENT_COLORS: Record<CombatElement, number> = {
+  physical: 0xf8fafc,
+  fire: 0xf97316,
+  cryo: 0x38bdf8,
+  shock: 0xfacc15,
+  heal: 0x4ade80,
+  support: 0xc084fc,
 };
 
 export class CombatScene extends Phaser.Scene {
   private mode: CombatMode = 'rpg';
   private enemyId: EnemyFighterId = 'scorch';
   private zoneId: ZoneId = 'sunken_highway';
-  private allowSelect = false;
-  private showingSelect = false;
-  private selectedIndex = 0;
-
   private system!: CombatSystem;
+
   private bgGraphics!: Phaser.GameObjects.Graphics;
-  private fighterGraphics!: Phaser.GameObjects.Graphics;
+  private unitGraphics!: Phaser.GameObjects.Graphics;
   private fxGraphics!: Phaser.GameObjects.Graphics;
   private hudGraphics!: Phaser.GameObjects.Graphics;
 
-  private playerDrainHp = 1;
-  private enemyDrainHp = 1;
+  private actionText!: Phaser.GameObjects.Text;
+  private enemyLabels: Phaser.GameObjects.Text[] = [];
+  private enemyScanTexts: Phaser.GameObjects.Text[] = [];
+  private enemyHitZones: Phaser.GameObjects.Zone[] = [];
+  private heroHitZones: Phaser.GameObjects.Zone[] = [];
+  private heroRowTexts: Array<{
+    name: Phaser.GameObjects.Text;
+    hp: Phaser.GameObjects.Text;
+    sp: Phaser.GameObjects.Text;
+    status: Phaser.GameObjects.Text;
+    limitBadge: Phaser.GameObjects.Text;
+  }> = [];
+  private hudHeaderText!: Phaser.GameObjects.Text;
+  private controlsText!: Phaser.GameObjects.Text;
 
-  private playerNameText!: Phaser.GameObjects.Text;
-  private enemyNameText!: Phaser.GameObjects.Text;
-  private timerText!: Phaser.GameObjects.Text;
-  private roundLabelText!: Phaser.GameObjects.Text;
-  private playerMeterText!: Phaser.GameObjects.Text;
-  private enemyMeterText!: Phaser.GameObjects.Text;
-  private comboText!: Phaser.GameObjects.Text;
-  private bannerText!: Phaser.GameObjects.Text;
-  private subBannerText!: Phaser.GameObjects.Text;
-  private finishHintText!: Phaser.GameObjects.Text;
-  private controlsStripText!: Phaser.GameObjects.Text;
-  private toastyContainer!: Phaser.GameObjects.Container;
-  private toastyLabel!: Phaser.GameObjects.Text;
+  private menuContainer!: Phaser.GameObjects.Container;
+  private menuMode: MenuMode = 'root';
+  private menuIndex = 0;
+  private menuOptions: MenuOption[] = [];
+  private pendingAction:
+    | { kind: 'attack' }
+    | { kind: 'skill'; skill: CombatSkillDef }
+    | { kind: 'item'; itemId: string }
+    | null = null;
+  private lastMenuSignature = '';
 
-  private moveListContainer: Phaser.GameObjects.Container | null = null;
-  private moveListOpen = false;
-  private selectContainer: Phaser.GameObjects.Container | null = null;
+  private unitAnims = new Map<string, { state: BattleAnimState; timerMs: number }>();
+  private floats: FloatingText[] = [];
+  private effects: SpellEffect[] = [];
+  private floatPool: Phaser.GameObjects.Text[] = [];
+  private screenFlashAlpha = 0;
+  private screenFlashColor = 0xffffff;
+
   private resultContainer: Phaser.GameObjects.Container | null = null;
   private resultShown = false;
-
-  private xrayContainer!: Phaser.GameObjects.Container;
-  private xrayTimerMs = 0;
-  private fatalityDimRect!: Phaser.GameObjects.Rectangle;
-  private bannerTimerMs = 0;
-  private sparks: SparkParticle[] = [];
-
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private edgeQueue = {
-    highPunch: false,
-    lowPunch: false,
-    highKick: false,
-    lowKick: false,
-    special: false,
-    xray: false,
-    mercy: false,
-    up: false,
-  };
+  private timeMs = 0;
   private unsubLocale?: () => void;
 
   constructor() {
@@ -104,52 +131,49 @@ export class CombatScene extends Phaser.Scene {
   }
 
   init(data?: CombatLaunchData): void {
-    this.mode = data?.mode ?? 'arena';
+    this.mode = data?.mode ?? 'rpg';
     this.enemyId = data?.enemyId ?? 'scorch';
-    this.zoneId = data?.zoneId ?? ZONE_FOR_ENEMY[this.enemyId];
-    this.allowSelect = Boolean(data?.allowSelect);
-    this.selectedIndex = Math.max(0, ENEMY_LIST.indexOf(this.enemyId));
-    this.showingSelect = this.mode === 'arena' && this.allowSelect;
-    this.moveListOpen = false;
+    this.zoneId = data?.zoneId ?? 'sunken_highway';
+    this.menuMode = 'root';
+    this.menuIndex = 0;
+    this.menuOptions = [];
+    this.pendingAction = null;
+    this.lastMenuSignature = '';
+    this.unitAnims.clear();
+    this.floats = [];
+    this.effects = [];
     this.resultShown = false;
-    this.sparks = [];
-    this.xrayTimerMs = 0;
-    this.bannerTimerMs = 0;
-    this.resetEdgeQueue();
-  }
-
-  private resetEdgeQueue(): void {
-    this.edgeQueue = {
-      highPunch: false,
-      lowPunch: false,
-      highKick: false,
-      lowKick: false,
-      special: false,
-      xray: false,
-      mercy: false,
-      up: false,
-    };
+    this.screenFlashAlpha = 0;
+    this.timeMs = 0;
   }
 
   create(): void {
     const { width, height } = this.scale;
 
     this.bgGraphics = this.add.graphics().setDepth(0);
-    this.fatalityDimRect = this.add
-      .rectangle(width / 2, height / 2, width, height, 0x160004, 0)
-      .setDepth(4);
-    this.fighterGraphics = this.add.graphics().setDepth(8);
+    this.unitGraphics = this.add.graphics().setDepth(6);
     this.fxGraphics = this.add.graphics().setDepth(12);
-    this.hudGraphics = this.add.graphics().setDepth(18);
+    this.hudGraphics = this.add.graphics().setDepth(16);
+    this.menuContainer = this.add.container(0, 0).setDepth(22);
 
-    this.buildHudTexts(width, height);
-    this.buildToastyAndXray(width, height);
+    this.system = new CombatSystem(this.enemyId, {
+      mode: this.mode,
+      toolTier: this.mode === 'rpg' ? GameState.party.getToolTier() : 1,
+      playerHp: this.mode === 'rpg' ? GameState.hp : undefined,
+      playerMaxHp: this.mode === 'rpg' ? GameState.maxHp : undefined,
+      permanentLosses: this.mode === 'rpg' ? GameState.permanentLosses : undefined,
+      prostheticLimbs: this.mode === 'rpg' ? GameState.prostheticLimbs : [],
+      inventorySlots: this.mode === 'rpg' ? GameState.inventory.getSlots() : [],
+    });
+
+    this.drawArenaBackdrop();
+    this.buildStaticHud(width, height);
+    this.buildUnitLabelsAndHitZones();
     this.setupInputs();
 
     this.unsubLocale = EventBus.on('locale:changed', () => {
-      this.refreshLocalizedTexts();
-      if (this.showingSelect) this.openFighterSelect();
-      if (this.moveListOpen) this.rebuildMoveList();
+      this.refreshLocalizedHud();
+      this.rebuildCommandMenu(true);
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -157,536 +181,9 @@ export class CombatScene extends Phaser.Scene {
       this.input.keyboard?.removeAllListeners();
     });
 
-    this.drawArenaBackdrop();
-
-    if (this.showingSelect) {
-      this.setCombatHudVisible(false);
-      this.openFighterSelect();
-    } else {
-      this.startMatch(this.enemyId);
-    }
-  }
-
-  private startMatch(enemyId: EnemyFighterId): void {
-    this.showingSelect = false;
-    this.enemyId = enemyId;
-    this.zoneId = this.mode === 'arena' ? ZONE_FOR_ENEMY[enemyId] : this.zoneId;
-    this.selectContainer?.destroy();
-    this.selectContainer = null;
-    this.resultContainer?.destroy();
-    this.resultContainer = null;
-    this.resultShown = false;
-    this.sparks = [];
-    this.xrayTimerMs = 0;
-    this.playerDrainHp = 1;
-    this.enemyDrainHp = 1;
-    this.fatalityDimRect.setAlpha(0);
-    this.resetEdgeQueue();
-
-    this.system = new CombatSystem(enemyId, {
-      mode: this.mode,
-      toolTier: this.mode === 'rpg' ? GameState.party.getToolTier() : 1,
-      permanentLosses: this.mode === 'rpg' ? GameState.permanentLosses : undefined,
-      prostheticLimbs: this.mode === 'rpg' ? GameState.prostheticLimbs : [],
-    });
-
-    this.drawArenaBackdrop();
-    this.setCombatHudVisible(true);
-    this.refreshLocalizedTexts();
-    this.drainSystemEvents();
-  }
-
-  private buildHudTexts(width: number, height: number): void {
-    this.playerNameText = this.add.text(36, 18, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '18px',
-      fontStyle: 'bold',
-      color: '#fef08a',
-      stroke: '#000000',
-      strokeThickness: 4,
-    }).setDepth(22);
-
-    this.enemyNameText = this.add.text(width - 36, 18, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '18px',
-      fontStyle: 'bold',
-      color: '#fef08a',
-      stroke: '#000000',
-      strokeThickness: 4,
-    }).setOrigin(1, 0).setDepth(22);
-
-    this.timerText = this.add.text(width / 2, 46, '99', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '42px',
-      fontStyle: 'bold',
-      color: '#fef08a',
-      stroke: '#000000',
-      strokeThickness: 6,
-    }).setOrigin(0.5).setDepth(23);
-
-    this.roundLabelText = this.add.text(width / 2, 84, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '13px',
-      fontStyle: 'bold',
-      color: '#fca5a5',
-      stroke: '#000000',
-      strokeThickness: 3,
-    }).setOrigin(0.5).setDepth(23);
-
-    this.playerMeterText = this.add.text(38, 636, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '12px',
-      fontStyle: 'bold',
-      color: '#e0f2fe',
-      stroke: '#000000',
-      strokeThickness: 3,
-    }).setDepth(22);
-
-    this.enemyMeterText = this.add.text(width - 38, 636, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '12px',
-      fontStyle: 'bold',
-      color: '#fee2e2',
-      stroke: '#000000',
-      strokeThickness: 3,
-    }).setOrigin(1, 0).setDepth(22);
-
-    this.comboText = this.add.text(46, 170, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '28px',
-      fontStyle: 'bold',
-      color: '#fbbf24',
-      stroke: '#450a0a',
-      strokeThickness: 6,
-    }).setDepth(25).setVisible(false);
-
-    this.bannerText = this.add.text(width / 2, height * 0.37, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '64px',
-      fontStyle: 'bold',
-      color: '#fef08a',
-      stroke: '#7f1d1d',
-      strokeThickness: 10,
-      align: 'center',
-    }).setOrigin(0.5).setDepth(32).setVisible(false);
-
-    this.subBannerText = this.add.text(width / 2, height * 0.47, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '24px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-      stroke: '#000000',
-      strokeThickness: 6,
-      align: 'center',
-    }).setOrigin(0.5).setDepth(32).setVisible(false);
-
-    this.finishHintText = this.add.text(width / 2, height * 0.56, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '18px',
-      fontStyle: 'bold',
-      color: '#fca5a5',
-      backgroundColor: 'rgba(20,0,4,0.82)',
-      padding: { x: 14, y: 6 },
-    }).setOrigin(0.5).setDepth(32).setVisible(false);
-
-    this.controlsStripText = this.add.text(width / 2, height - 22, '', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '12px',
-      color: '#cbd5e1',
-      backgroundColor: 'rgba(9,13,20,0.78)',
-      padding: { x: 14, y: 4 },
-    }).setOrigin(0.5).setDepth(24);
-  }
-
-  private buildToastyAndXray(width: number, height: number): void {
-    // Classic MK "TOASTY!" cameo popup in bottom-right corner
-    const card = this.add.rectangle(0, 0, 150, 74, 0x1e293b, 0.95)
-      .setStrokeStyle(3, 0xfacc15, 1);
-    const face = this.add.circle(-42, 0, 22, 0xf0c5a0, 1)
-      .setStrokeStyle(2, 0x0f172a, 1);
-    this.toastyLabel = this.add.text(18, 0, 'TOASTY!', {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '20px',
-      fontStyle: 'bold',
-      color: '#facc15',
-      stroke: '#713f12',
-      strokeThickness: 4,
-    }).setOrigin(0.5);
-    this.toastyContainer = this.add
-      .container(width + 180, height - 125, [card, face, this.toastyLabel])
-      .setDepth(35);
-
-    // X-Ray bone fracture overlay
-    const xBg = this.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.72);
-    const xg = this.add.graphics();
-    xg.lineStyle(6, 0x67e8f9, 0.9);
-    xg.strokeCircle(width / 2, height / 2 - 48, 48);
-    // Ribcage bars
-    for (let i = 0; i < 4; i += 1) {
-      const ry = height / 2 + 12 + i * 22;
-      xg.strokeRoundedRect(width / 2 - 64 + i * 4, ry, 128 - i * 8, 12, 6);
-    }
-    // Red fracture bolt
-    xg.lineStyle(7, 0xef4444, 1);
-    xg.beginPath();
-    xg.moveTo(width / 2 - 22, height / 2 - 20);
-    xg.lineTo(width / 2 + 10, height / 2 + 24);
-    xg.lineTo(width / 2 - 14, height / 2 + 44);
-    xg.lineTo(width / 2 + 28, height / 2 + 86);
-    xg.strokePath();
-
-    const xLabel = this.add.text(width / 2, height * 0.24, t('combat.xray'), {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '48px',
-      fontStyle: 'bold',
-      color: '#ef4444',
-      stroke: '#fef08a',
-      strokeThickness: 6,
-    }).setOrigin(0.5);
-
-    this.xrayContainer = this.add
-      .container(0, 0, [xBg, xg, xLabel])
-      .setDepth(34)
-      .setVisible(false);
-  }
-
-  private setupInputs(): void {
-    const kb = this.input.keyboard;
-    if (!kb) return;
-    const Codes = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = {
-      a: kb.addKey(Codes.A),
-      d: kb.addKey(Codes.D),
-      w: kb.addKey(Codes.W),
-      s: kb.addKey(Codes.S),
-      left: kb.addKey(Codes.LEFT),
-      right: kb.addKey(Codes.RIGHT),
-      up: kb.addKey(Codes.UP),
-      down: kb.addKey(Codes.DOWN),
-      j: kb.addKey(Codes.J),
-      k: kb.addKey(Codes.K),
-      u: kb.addKey(Codes.U),
-      i: kb.addKey(Codes.I),
-      f: kb.addKey(Codes.F),
-      o: kb.addKey(Codes.O),
-      h: kb.addKey(Codes.H),
-      space: kb.addKey(Codes.SPACE),
-      tab: kb.addKey(Codes.TAB),
-      esc: kb.addKey(Codes.ESC),
-      enter: kb.addKey(Codes.ENTER),
-      l: kb.addKey(Codes.L),
-    };
-
-    kb.on('keydown-J', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.highPunch = true;
-    });
-    kb.on('keydown-K', () => {
-      if (!this.showingSelect && !this.moveListOpen) {
-        this.edgeQueue.lowPunch = true;
-        this.edgeQueue.mercy = true;
-      }
-    });
-    kb.on('keydown-U', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.highKick = true;
-    });
-    kb.on('keydown-I', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.lowKick = true;
-    });
-    kb.on('keydown-F', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.special = true;
-    });
-    kb.on('keydown-O', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.xray = true;
-    });
-    kb.on('keydown-W', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.up = true;
-    });
-    kb.on('keydown-UP', () => {
-      if (!this.showingSelect && !this.moveListOpen) this.edgeQueue.up = true;
-    });
-
-    kb.on('keydown-A', () => {
-      if (this.showingSelect) {
-        this.selectedIndex = (this.selectedIndex + ENEMY_LIST.length - 1) % ENEMY_LIST.length;
-        SoundManager.uiClick();
-        this.openFighterSelect();
-      }
-    });
-    kb.on('keydown-LEFT', () => {
-      if (this.showingSelect) {
-        this.selectedIndex = (this.selectedIndex + ENEMY_LIST.length - 1) % ENEMY_LIST.length;
-        SoundManager.uiClick();
-        this.openFighterSelect();
-      }
-    });
-    kb.on('keydown-D', () => {
-      if (this.showingSelect) {
-        this.selectedIndex = (this.selectedIndex + 1) % ENEMY_LIST.length;
-        SoundManager.uiClick();
-        this.openFighterSelect();
-      }
-    });
-    kb.on('keydown-RIGHT', () => {
-      if (this.showingSelect) {
-        this.selectedIndex = (this.selectedIndex + 1) % ENEMY_LIST.length;
-        SoundManager.uiClick();
-        this.openFighterSelect();
-      }
-    });
-
-    kb.on('keydown-ENTER', () => {
-      if (this.showingSelect) {
-        SoundManager.uiClick();
-        this.startMatch(ENEMY_LIST[this.selectedIndex]);
-      } else if (this.resultShown && this.mode === 'rpg') {
-        this.finishRpgCombat(false);
-      }
-    });
-
-    kb.on('keydown-TAB', (ev: KeyboardEvent) => {
-      ev.preventDefault();
-      if (this.showingSelect || this.resultShown) return;
-      SoundManager.uiClick();
-      this.moveListOpen = !this.moveListOpen;
-      if (this.moveListOpen) {
-        this.rebuildMoveList();
-      } else {
-        this.moveListContainer?.destroy();
-        this.moveListContainer = null;
-      }
-    });
-
-    kb.on('keydown-L', () => {
-      SoundManager.uiClick();
-      I18nManager.toggleLocale();
-    });
-
-    kb.on('keydown-ESC', () => {
-      SoundManager.uiClick();
-      if (this.moveListOpen) {
-        this.moveListOpen = false;
-        this.moveListContainer?.destroy();
-        this.moveListContainer = null;
-        return;
-      }
-      if (this.showingSelect) {
-        this.scene.start('TitleScene');
-        return;
-      }
-      if (this.mode === 'rpg') {
-        this.finishRpgCombat(!this.resultShown);
-      } else {
-        this.scene.start('TitleScene');
-      }
-    });
-  }
-
-  private setCombatHudVisible(visible: boolean): void {
-    this.playerNameText.setVisible(visible);
-    this.enemyNameText.setVisible(visible);
-    this.timerText.setVisible(visible);
-    this.roundLabelText.setVisible(visible);
-    this.playerMeterText.setVisible(visible);
-    this.enemyMeterText.setVisible(visible);
-    this.controlsStripText.setVisible(visible);
-    if (!visible) {
-      this.comboText.setVisible(false);
-      this.bannerText.setVisible(false);
-      this.subBannerText.setVisible(false);
-      this.finishHintText.setVisible(false);
-      this.hudGraphics.clear();
-      this.fighterGraphics.clear();
-      this.fxGraphics.clear();
-    }
-  }
-
-  private refreshLocalizedTexts(): void {
-    if (this.system) {
-      const pName = t(this.system.playerDef.nameKey).toUpperCase();
-      const pTitle = t(this.system.playerDef.titleKey);
-      const eName = t(this.system.enemyDef.nameKey).toUpperCase();
-      const eTitle = t(this.system.enemyDef.titleKey);
-      this.playerNameText.setText(`${pName}  •  ${pTitle}`);
-      this.enemyNameText.setText(`${eTitle}  •  ${eName}`);
-      this.roundLabelText.setText(
-        this.system.roundNumber >= 3
-          ? t('combat.finalRound')
-          : t('combat.round', { num: this.system.roundNumber }),
-      );
-    }
-    this.controlsStripText.setText(t('combat.ui.controlsBar'));
-    this.toastyLabel.setText(t('combat.toasty'));
-  }
-
-  private openFighterSelect(): void {
-    this.selectContainer?.destroy();
-    const { width, height } = this.scale;
-    const container = this.add.container(0, 0).setDepth(40);
-
-    container.add(this.add.rectangle(width / 2, height / 2, width, height, 0x060a10, 0.86));
-    container.add(
-      this.add.text(width / 2, 76, t('combat.select.title'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '42px',
-        fontStyle: 'bold',
-        color: '#facc15',
-        stroke: '#7f1d1d',
-        strokeThickness: 8,
-      }).setOrigin(0.5),
-    );
-    container.add(
-      this.add.text(width / 2, 126, t('combat.select.subtitle'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '16px',
-        color: '#cbd5e1',
-      }).setOrigin(0.5),
-    );
-
-    const cardW = 200;
-    const gap = 18;
-    const startX = width / 2 - ((ENEMY_LIST.length - 1) * (cardW + gap)) / 2;
-
-    ENEMY_LIST.forEach((id, idx) => {
-      const def = getFighterDef(id);
-      const cx = startX + idx * (cardW + gap);
-      const cy = height / 2 - 12;
-      const isSelected = idx === this.selectedIndex;
-
-      const card = this.add
-        .rectangle(cx, cy, cardW, 278, isSelected ? 0x2a1016 : 0x0f1722, 0.96)
-        .setStrokeStyle(isSelected ? 4 : 2, isSelected ? 0xfacc15 : 0x334155, 1)
-        .setInteractive({ useHandCursor: true });
-
-      card.on('pointerdown', () => {
-        SoundManager.uiClick();
-        if (this.selectedIndex === idx) {
-          this.startMatch(id);
-        } else {
-          this.selectedIndex = idx;
-          this.openFighterSelect();
-        }
-      });
-
-      const avatar = this.add.image(cx, cy - 68, def.spriteKey).setScale(2.1);
-      const name = this.add.text(cx, cy + 4, t(def.nameKey).toUpperCase(), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '20px',
-        fontStyle: 'bold',
-        color: isSelected ? '#fef08a' : '#f1f5f9',
-      }).setOrigin(0.5);
-      const title = this.add.text(cx, cy + 30, t(def.titleKey), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '12px',
-        color: def.colors.accent,
-      }).setOrigin(0.5);
-      const stars = '★'.repeat(def.difficulty) + '☆'.repeat(5 - def.difficulty);
-      const diffTxt = this.add.text(cx, cy + 56, stars, {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '16px',
-        color: '#facc15',
-      }).setOrigin(0.5);
-      const quote = this.add.text(cx, cy + 96, t(def.quoteKey), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '11px',
-        color: '#94a3b8',
-        align: 'center',
-        wordWrap: { width: cardW - 22 },
-      }).setOrigin(0.5);
-
-      container.add([card, avatar, name, title, diffTxt, quote]);
-    });
-
-    // Fight & Back buttons
-    const fightBtn = this.add
-      .rectangle(width / 2 - 115, height - 118, 210, 52, 0xdc2626)
-      .setStrokeStyle(2, 0xfacc15, 1)
-      .setInteractive({ useHandCursor: true });
-    const fightTxt = this.add.text(width / 2 - 115, height - 118, t('combat.select.fightBtn'), {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '20px',
-      fontStyle: 'bold',
-      color: '#fef08a',
-    }).setOrigin(0.5);
-    fightBtn.on('pointerdown', () => {
-      SoundManager.uiClick();
-      this.startMatch(ENEMY_LIST[this.selectedIndex]);
-    });
-
-    const backBtn = this.add
-      .rectangle(width / 2 + 125, height - 118, 190, 52, 0x1e293b)
-      .setStrokeStyle(2, 0x64748b, 1)
-      .setInteractive({ useHandCursor: true });
-    const backTxt = this.add.text(width / 2 + 125, height - 118, t('combat.select.backBtn'), {
-      fontFamily: 'Segoe UI, system-ui, sans-serif',
-      fontSize: '17px',
-      fontStyle: 'bold',
-      color: '#e2e8f0',
-    }).setOrigin(0.5);
-    backBtn.on('pointerdown', () => {
-      SoundManager.uiClick();
-      this.scene.start('TitleScene');
-    });
-
-    container.add([fightBtn, fightTxt, backBtn, backTxt]);
-    container.add(
-      this.add.text(width / 2, height - 54, t('combat.select.hint'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '13px',
-        color: '#94a3b8',
-      }).setOrigin(0.5),
-    );
-
-    this.selectContainer = container;
-  }
-
-  private rebuildMoveList(): void {
-    this.moveListContainer?.destroy();
-    const { width, height } = this.scale;
-    const c = this.add.container(0, 0).setDepth(42);
-    c.add(this.add.rectangle(width / 2, height / 2, width, height, 0x05090e, 0.78));
-    c.add(
-      this.add.rectangle(width / 2, height / 2, 640, 460, 0x0f1722, 0.98)
-        .setStrokeStyle(2, 0xfacc15, 0.9),
-    );
-    c.add(
-      this.add.text(width / 2, height / 2 - 196, t('combat.movelist.title'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '26px',
-        fontStyle: 'bold',
-        color: '#fef08a',
-      }).setOrigin(0.5),
-    );
-
-    const lines = [
-      t('combat.movelist.move'),
-      t('combat.movelist.jumpCrouch'),
-      t('combat.movelist.block'),
-      t('combat.movelist.punches'),
-      t('combat.movelist.uppercut'),
-      t('combat.movelist.kicks'),
-      t('combat.movelist.sweep'),
-      t('combat.movelist.special'),
-      t('combat.movelist.motions'),
-      t('combat.movelist.xray'),
-      t('combat.movelist.fatality'),
-      t('combat.movelist.combos'),
-    ];
-    c.add(
-      this.add.text(width / 2 - 280, height / 2 - 148, lines.join('\n'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '16px',
-        color: '#e2e8f0',
-        lineSpacing: 10,
-      }),
-    );
-    c.add(
-      this.add.text(width / 2, height / 2 + 196, t('combat.movelist.closeHint'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '13px',
-        color: '#94a3b8',
-      }).setOrigin(0.5),
-    );
-    this.moveListContainer = c;
+    this.actionText.setText(t('ff.msg.battleStart'));
+    this.refreshLocalizedHud();
+    this.rebuildCommandMenu(true);
   }
 
   private drawArenaBackdrop(): void {
@@ -696,508 +193,1015 @@ export class CombatScene extends Phaser.Scene {
     g.clear();
 
     if (this.zoneId === 'rusted_foundry') {
-      g.fillGradientStyle(0x1a0905, 0x1a0905, 0x451a03, 0x2a0a04, 1);
+      g.fillGradientStyle(0x1f0a06, 0x1f0a06, 0x4c1d07, 0x26100a, 1);
       g.fillRect(0, 0, w, h);
-      // Molten forge glow behind floor
       g.fillStyle(0xf97316, 0.22);
-      g.fillEllipse(w / 2, ARENA_FLOOR_Y - 10, 960, 220);
-      // Industrial pillars & hanging chains
-      g.fillStyle(0x1f1410, 0.9);
-      for (const px of [180, 480, 800, 1100]) {
-        g.fillRect(px - 28, 0, 56, ARENA_FLOOR_Y);
-      }
-      g.lineStyle(5, 0x4b5563, 0.7);
-      for (const cx of [310, 640, 970]) {
-        g.beginPath();
-        g.moveTo(cx, 0);
-        g.lineTo(cx, 290);
-        g.strokePath();
-      }
+      g.fillEllipse(w * 0.45, 290, 900, 200);
     } else if (this.zoneId === 'whispering_pines') {
-      g.fillGradientStyle(0x06131c, 0x06131c, 0x12322d, 0x0c1e24, 1);
+      g.fillGradientStyle(0x06131c, 0x06131c, 0x13352f, 0x0c1e24, 1);
       g.fillRect(0, 0, w, h);
       g.fillStyle(0xe2e8f0, 0.14);
-      g.fillCircle(960, 150, 72);
-      g.fillStyle(0x0b1f1b, 0.95);
+      g.fillCircle(960, 128, 56);
+      g.fillStyle(0x0b1f1b, 0.9);
       for (let x = 20; x < w; x += 88) {
-        g.fillTriangle(x, ARENA_FLOOR_Y, x + 52, 230 + (x % 3) * 45, x + 104, ARENA_FLOOR_Y);
+        g.fillTriangle(x, 260, x + 48, 120 + (x % 3) * 28, x + 96, 260);
       }
     } else if (this.zoneId === 'dead_signal_ridge') {
       g.fillGradientStyle(0x0f0721, 0x0f0721, 0x2e1065, 0x1e1b4b, 1);
       g.fillRect(0, 0, w, h);
-      // Distant relay tower silhouette
-      g.lineStyle(6, 0x090414, 0.9);
+      g.lineStyle(5, 0x0b0518, 0.9);
       g.beginPath();
-      g.moveTo(w / 2 - 70, ARENA_FLOOR_Y);
-      g.lineTo(w / 2, 110);
-      g.lineTo(w / 2 + 70, ARENA_FLOOR_Y);
+      g.moveTo(w / 2 - 58, 260);
+      g.lineTo(w / 2, 72);
+      g.lineTo(w / 2 + 58, 260);
       g.strokePath();
-      g.fillStyle(0xa855f7, 0.35);
-      g.fillCircle(w / 2, 110, 16);
     } else if (this.zoneId === 'sunken_highway') {
       g.fillGradientStyle(0x1f1120, 0x1f1120, 0x5c2d1f, 0x2b1d2e, 1);
       g.fillRect(0, 0, w, h);
-      g.fillStyle(0xf59e0b, 0.18);
-      g.fillCircle(640, 340, 160);
-      // Broken overpass piers
-      g.fillStyle(0x22222b, 0.92);
-      g.fillRect(150, 220, 80, ARENA_FLOOR_Y - 220);
-      g.fillRect(1040, 220, 80, ARENA_FLOOR_Y - 220);
-      g.fillRect(0, 200, w, 34);
+      g.fillStyle(0xf59e0b, 0.16);
+      g.fillCircle(640, 210, 130);
     } else {
       g.fillGradientStyle(0x14171c, 0x14171c, 0x2d323b, 0x181c22, 1);
       g.fillRect(0, 0, w, h);
-      g.fillStyle(0x94a3b8, 0.1);
-      g.fillEllipse(w / 2, 180, 720, 240);
     }
 
-    // Arena fighting pit floor
-    g.fillStyle(0x181d26, 1);
-    g.fillRect(0, ARENA_FLOOR_Y, w, h - ARENA_FLOOR_Y);
-    g.fillStyle(0x262f3c, 1);
-    g.fillRect(0, ARENA_FLOOR_Y, w, 16);
-    g.lineStyle(3, 0xfacc15, 0.35);
+    // Scenic RPG battlefield floor plane
+    g.fillGradientStyle(0x1f2b38, 0x1f2b38, 0x0f1722, 0x131d29, 1);
+    g.fillRect(0, 224, w, 250);
+    g.lineStyle(2, 0x475569, 0.55);
     g.beginPath();
-    g.moveTo(0, ARENA_FLOOR_Y + 2);
-    g.lineTo(w, ARENA_FLOOR_Y + 2);
+    g.moveTo(0, 224);
+    g.lineTo(w, 224);
     g.strokePath();
-
-    // Subtle stone perspective grid lines on floor
-    g.lineStyle(2, 0x0f172a, 0.7);
-    for (let x = -200; x <= w + 200; x += 120) {
+    g.lineStyle(1, 0x334155, 0.45);
+    for (let y = 264; y < 470; y += 52) {
       g.beginPath();
-      g.moveTo(x, ARENA_FLOOR_Y + 16);
-      g.lineTo(w / 2 + (x - w / 2) * 1.45, h);
+      g.moveTo(0, y);
+      g.lineTo(w, y);
       g.strokePath();
+    }
+    for (let x = -120; x <= w + 120; x += 140) {
+      g.beginPath();
+      g.moveTo(x, 224);
+      g.lineTo(w / 2 + (x - w / 2) * 1.4, 474);
+      g.strokePath();
+    }
+  }
+
+  private drawBlueBox(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): void {
+    g.fillGradientStyle(0x102a71, 0x102a71, 0x050e2b, 0x07153d, 0.96);
+    g.fillRoundedRect(x, y, w, h, 10);
+    g.lineStyle(3, 0xe2e8f0, 0.95);
+    g.strokeRoundedRect(x, y, w, h, 10);
+    g.lineStyle(1.5, 0x60a5fa, 0.6);
+    g.strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, 7);
+  }
+
+  private buildStaticHud(width: number, height: number): void {
+    // Top Action Message Bar
+    this.actionText = this.add.text(width / 2, 36, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#f8fafc',
+      stroke: '#020617',
+      strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(20);
+
+    // Party status table column header
+    this.hudHeaderText = this.add.text(476, 488, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#93c5fd',
+    }).setDepth(20);
+
+    // 3 hero rows inside right FF status panel
+    this.heroRowTexts = this.system.heroes.map((_, idx) => {
+      const ry = 524 + idx * 54;
+      const name = this.add.text(476, ry, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      }).setDepth(20);
+      const status = this.add.text(476, ry + 20, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '11px',
+        color: '#fbbf24',
+      }).setDepth(20);
+      const hp = this.add.text(650, ry, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#e2e8f0',
+      }).setDepth(20);
+      const sp = this.add.text(792, ry, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#7dd3fc',
+      }).setDepth(20);
+      const limitBadge = this.add.text(1105, ry - 2, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      }).setDepth(20);
+      return { name, hp, sp, status, limitBadge };
+    });
+
+    // Subtle control strip at bottom
+    this.controlsText = this.add.text(width / 2, height - 11, '', {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '11px',
+      color: '#cbd5e1',
+    }).setOrigin(0.5).setDepth(24);
+  }
+
+  private buildUnitLabelsAndHitZones(): void {
+    // Enemy overhead labels & direct-click hit zones
+    this.enemyLabels = [];
+    this.enemyScanTexts = [];
+    this.enemyHitZones = [];
+    this.system.enemies.forEach((enemy, idx) => {
+      const pos = ENEMY_POSITIONS[idx] ?? ENEMY_POSITIONS[0];
+      const lbl = this.add.text(pos.x, pos.y - 134, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#000000',
+        strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(18);
+      const scan = this.add.text(pos.x, pos.y + 18, '', {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#bae6fd',
+        backgroundColor: 'rgba(6,16,44,0.82)',
+        padding: { x: 6, y: 2 },
+      }).setOrigin(0.5).setDepth(18).setVisible(false);
+
+      const zone = this.add
+        .zone(pos.x, pos.y - 54, 128, 148)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(14);
+      zone.on('pointerdown', () => {
+        if (!enemy.alive || this.system.phase !== 'awaiting_command') return;
+        if (this.menuMode === 'target_enemy' && this.pendingAction) {
+          this.confirmTarget(enemy.uid);
+        } else if (this.menuMode === 'root') {
+          SoundManager.combatConfirm();
+          this.system.executeAttack(enemy.uid);
+          this.afterCommand();
+        }
+      });
+
+      this.enemyLabels.push(lbl);
+      this.enemyScanTexts.push(scan);
+      this.enemyHitZones.push(zone);
+    });
+
+    // Ally direct-click hit zones (for items / healing)
+    this.heroHitZones = [];
+    this.system.heroes.forEach((hero, idx) => {
+      const pos = HERO_POSITIONS[idx];
+      const zone = this.add
+        .zone(pos.x, pos.y - 52, 110, 128)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(14);
+      zone.on('pointerdown', () => {
+        if (!hero.alive || this.system.phase !== 'awaiting_command') return;
+        if (this.menuMode === 'target_ally' && this.pendingAction) {
+          this.confirmTarget(hero.uid);
+        }
+      });
+      this.heroHitZones.push(zone);
+    });
+  }
+
+  private setupInputs(): void {
+    const kb = this.input.keyboard;
+    if (!kb) return;
+
+    kb.on('keydown-UP', () => this.moveMenu(-1));
+    kb.on('keydown-W', () => this.moveMenu(-1));
+    kb.on('keydown-DOWN', () => this.moveMenu(1));
+    kb.on('keydown-S', () => this.moveMenu(1));
+
+    kb.on('keydown-ENTER', () => {
+      if (this.resultShown) {
+        this.finishCombat();
+      } else {
+        this.activateMenuOption();
+      }
+    });
+    kb.on('keydown-SPACE', () => {
+      if (!this.resultShown) this.activateMenuOption();
+    });
+
+    kb.on('keydown-ESC', () => {
+      if (this.resultShown) {
+        this.finishCombat();
+        return;
+      }
+      if (this.menuMode !== 'root') {
+        SoundManager.combatCursor();
+        this.menuMode = 'root';
+        this.pendingAction = null;
+        this.menuIndex = 0;
+        this.rebuildCommandMenu(true);
+      } else {
+        this.system.executeFlee();
+        this.drainEvents();
+      }
+    });
+    kb.on('keydown-BACKSPACE', () => {
+      if (!this.resultShown && this.menuMode !== 'root') {
+        SoundManager.combatCursor();
+        this.menuMode = 'root';
+        this.pendingAction = null;
+        this.menuIndex = 0;
+        this.rebuildCommandMenu(true);
+      }
+    });
+
+    kb.on('keydown-L', () => {
+      SoundManager.uiClick();
+      I18nManager.toggleLocale();
+    });
+  }
+
+  private moveMenu(delta: number): void {
+    if (this.resultShown || this.system.phase !== 'awaiting_command') return;
+    if (this.menuOptions.length === 0) return;
+    SoundManager.combatCursor();
+    this.menuIndex =
+      (this.menuIndex + delta + this.menuOptions.length) % this.menuOptions.length;
+    this.rebuildCommandMenu(true);
+  }
+
+  private activateMenuOption(): void {
+    if (this.system.phase !== 'awaiting_command') return;
+    const opt = this.menuOptions[this.menuIndex];
+    if (!opt || !opt.enabled) return;
+    opt.action();
+  }
+
+  private confirmTarget(targetUid: string): void {
+    const pending = this.pendingAction;
+    if (!pending) return;
+    SoundManager.combatConfirm();
+    let ok = false;
+    if (pending.kind === 'attack') {
+      ok = this.system.executeAttack(targetUid);
+    } else if (pending.kind === 'skill') {
+      ok = this.system.executeSkill(pending.skill.id, targetUid);
+    } else if (pending.kind === 'item') {
+      ok = this.system.executeItem(pending.itemId, targetUid);
+    }
+    if (ok) {
+      this.afterCommand();
+    }
+  }
+
+  private afterCommand(): void {
+    this.pendingAction = null;
+    this.menuMode = 'root';
+    this.menuIndex = 0;
+    this.drainEvents();
+    this.rebuildCommandMenu(true);
+  }
+
+  private refreshLocalizedHud(): void {
+    this.hudHeaderText.setText(t('ff.hud.columns'));
+    this.controlsText.setText(t('ff.hud.controls'));
+    this.system.enemies.forEach((enemy, idx) => {
+      this.enemyLabels[idx]?.setText(t(enemy.nameKey).toUpperCase());
+    });
+    this.system.heroes.forEach((hero, idx) => {
+      this.heroRowTexts[idx]?.name.setText(t(hero.nameKey));
+    });
+  }
+
+  private getStatusLabel(status: CombatStatusId): string {
+    return t(`status.${status}`);
+  }
+
+  private rebuildCommandMenu(force = false): void {
+    const hero = this.system.getActiveHero();
+    const sig = `${this.system.phase}|${hero?.uid ?? 'none'}|${this.menuMode}|${this.menuIndex}|${hero?.sp ?? 0}|${hero?.limit ?? 0}`;
+    if (!force && sig === this.lastMenuSignature) return;
+    this.lastMenuSignature = sig;
+
+    this.menuContainer.removeAll(true);
+    this.menuOptions = [];
+
+    if (!hero || this.system.phase !== 'awaiting_command') {
+      const waitTxt = this.add.text(230, 588, t('ff.hud.charging'), {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#93c5fd',
+      }).setOrigin(0.5);
+      this.menuContainer.add(waitTxt);
+      return;
+    }
+
+    if (this.menuMode === 'root') {
+      this.menuOptions.push({
+        label: t('ff.cmd.attack'),
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.pendingAction = { kind: 'attack' };
+          this.menuMode = 'target_enemy';
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+      this.menuOptions.push({
+        label: t('ff.cmd.skills'),
+        sub: `${hero.sp} SP`,
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'skills';
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+      if (hero.limitBreak && hero.limit >= MAX_LIMIT) {
+        this.menuOptions.push({
+          label: `★ ${t('ff.cmd.limit')}`,
+          sub: t(hero.limitBreak.nameKey),
+          enabled: true,
+          isGold: true,
+          action: () => {
+            const lb = hero.limitBreak!;
+            if (lb.targetScope === 'all_enemies' || lb.targetScope === 'all_allies') {
+              SoundManager.combatConfirm();
+              this.system.executeSkill(lb.id);
+              this.afterCommand();
+            } else {
+              SoundManager.combatCursor();
+              this.pendingAction = { kind: 'skill', skill: lb };
+              this.menuMode = 'target_enemy';
+              this.menuIndex = 0;
+              this.rebuildCommandMenu(true);
+            }
+          },
+        });
+      }
+      const usableItems = this.system.getUsableItems();
+      this.menuOptions.push({
+        label: t('ff.cmd.items'),
+        sub: `${usableItems.reduce((acc, i) => acc + i.quantity, 0)}`,
+        enabled: usableItems.length > 0,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'items';
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+      this.menuOptions.push({
+        label: t('ff.cmd.defend'),
+        sub: '+5 SP',
+        enabled: true,
+        action: () => {
+          SoundManager.combatConfirm();
+          this.system.executeDefend();
+          this.afterCommand();
+        },
+      });
+      this.menuOptions.push({
+        label: t('ff.cmd.flee'),
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.system.executeFlee();
+          this.drainEvents();
+        },
+      });
+    } else if (this.menuMode === 'skills') {
+      for (const skill of hero.skills) {
+        const canAfford = hero.sp >= skill.spCost;
+        this.menuOptions.push({
+          label: t(skill.nameKey),
+          sub: `${skill.spCost} SP • ${t(`elem.${skill.element}`)}`,
+          enabled: canAfford,
+          action: () => {
+            if (
+              skill.targetScope === 'all_enemies' ||
+              skill.targetScope === 'all_allies'
+            ) {
+              SoundManager.combatConfirm();
+              this.system.executeSkill(skill.id);
+              this.afterCommand();
+            } else {
+              SoundManager.combatCursor();
+              this.pendingAction = { kind: 'skill', skill };
+              this.menuMode =
+                skill.targetScope === 'single_ally'
+                  ? 'target_ally'
+                  : 'target_enemy';
+              this.menuIndex = 0;
+              this.rebuildCommandMenu(true);
+            }
+          },
+        });
+      }
+      this.menuOptions.push({
+        label: `← ${t('ff.cmd.back')}`,
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'root';
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+    } else if (this.menuMode === 'items') {
+      for (const entry of this.system.getUsableItems()) {
+        const def = getItemDef(entry.itemId);
+        this.menuOptions.push({
+          label: def ? t(def.nameKey) : entry.itemId,
+          sub: `x${entry.quantity}`,
+          enabled: true,
+          action: () => {
+            SoundManager.combatCursor();
+            this.pendingAction = { kind: 'item', itemId: entry.itemId };
+            this.menuMode = 'target_ally';
+            this.menuIndex = 0;
+            this.rebuildCommandMenu(true);
+          },
+        });
+      }
+      this.menuOptions.push({
+        label: `← ${t('ff.cmd.back')}`,
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'root';
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+    } else if (this.menuMode === 'target_enemy') {
+      for (const enemy of this.system.enemies) {
+        if (!enemy.alive) continue;
+        this.menuOptions.push({
+          label: t(enemy.nameKey),
+          sub: enemy.scanned ? `${enemy.hp}/${enemy.maxHp} HP` : '??? HP',
+          enabled: true,
+          action: () => this.confirmTarget(enemy.uid),
+        });
+      }
+      this.menuOptions.push({
+        label: `← ${t('ff.cmd.back')}`,
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'root';
+          this.pendingAction = null;
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+    } else if (this.menuMode === 'target_ally') {
+      for (const ally of this.system.heroes) {
+        if (!ally.alive) continue;
+        this.menuOptions.push({
+          label: t(ally.nameKey),
+          sub: `${ally.hp}/${ally.maxHp} HP`,
+          enabled: true,
+          action: () => this.confirmTarget(ally.uid),
+        });
+      }
+      this.menuOptions.push({
+        label: `← ${t('ff.cmd.back')}`,
+        enabled: true,
+        action: () => {
+          SoundManager.combatCursor();
+          this.menuMode = 'root';
+          this.pendingAction = null;
+          this.menuIndex = 0;
+          this.rebuildCommandMenu(true);
+        },
+      });
+    }
+
+    if (this.menuIndex >= this.menuOptions.length) {
+      this.menuIndex = 0;
+    }
+
+    // Menu header showing active hero name
+    const headerLabel =
+      this.menuMode === 'target_enemy'
+        ? t('ff.hud.selectEnemy')
+        : this.menuMode === 'target_ally'
+          ? t('ff.hud.selectAlly')
+          : t(hero.nameKey).toUpperCase();
+    this.menuContainer.add(
+      this.add.text(40, 488, headerLabel, {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      }),
+    );
+
+    const rowH = this.menuOptions.length > 5 ? 28 : 32;
+    this.menuOptions.forEach((opt, idx) => {
+      const y = 514 + idx * rowH;
+      const selected = idx === this.menuIndex;
+
+      const bg = this.add
+        .rectangle(230, y + 11, 390, rowH - 3, selected ? 0x2563eb : 0x000000, selected ? 0.55 : 0.01)
+        .setInteractive({ useHandCursor: opt.enabled });
+      bg.on('pointerover', () => {
+        if (this.menuIndex !== idx) {
+          this.menuIndex = idx;
+          SoundManager.combatCursor();
+          this.rebuildCommandMenu(true);
+        }
+      });
+      bg.on('pointerdown', () => {
+        if (opt.enabled) opt.action();
+      });
+
+      const prefix = selected ? '▶ ' : '   ';
+      const labelColor = !opt.enabled
+        ? '#64748b'
+        : opt.isGold
+          ? '#facc15'
+          : '#f8fafc';
+      const txt = this.add.text(44, y + 2, `${prefix}${opt.label}`, {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '15px',
+        fontStyle: selected ? 'bold' : 'normal',
+        color: labelColor,
+      });
+
+      this.menuContainer.add([bg, txt]);
+      if (opt.sub) {
+        const subTxt = this.add.text(416, y + 4, opt.sub, {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '12px',
+          color: opt.enabled ? '#93c5fd' : '#475569',
+        }).setOrigin(1, 0);
+        this.menuContainer.add(subTxt);
+      }
+    });
+  }
+
+  private getUnitScreenPos(uid: string): UnitSlotPos {
+    const hIdx = this.system.heroes.findIndex((h) => h.uid === uid);
+    if (hIdx >= 0) return HERO_POSITIONS[hIdx];
+    const eIdx = this.system.enemies.findIndex((e) => e.uid === uid);
+    if (eIdx >= 0) return ENEMY_POSITIONS[eIdx] ?? ENEMY_POSITIONS[0];
+    return { x: 640, y: 320 };
+  }
+
+  private setUnitAnim(uid: string, state: BattleAnimState, durationMs: number): void {
+    this.unitAnims.set(uid, { state, timerMs: durationMs });
+  }
+
+  private spawnFloat(
+    text: string,
+    x: number,
+    y: number,
+    color: string,
+    size = 24,
+  ): void {
+    this.floats.push({
+      text,
+      x: x + (Math.random() - 0.5) * 24,
+      y: y - 78,
+      vy: -56,
+      life: 1.05,
+      maxLife: 1.05,
+      color,
+      size,
+    });
+  }
+
+  private spawnEffect(uid: string, element: CombatElement): void {
+    const pos = this.getUnitScreenPos(uid);
+    this.effects.push({
+      kind: element,
+      x: pos.x,
+      y: pos.y - 54,
+      life: 0.42,
+      maxLife: 0.42,
+      color: ELEMENT_COLORS[element],
+    });
+  }
+
+  private drainEvents(): void {
+    const events: CombatEvent[] = this.system.consumeEvents();
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'hero_ready':
+          SoundManager.combatCursor();
+          this.actionText.setText(
+            t('ff.msg.heroReady', { name: t(ev.nameKey) }),
+          );
+          this.rebuildCommandMenu(true);
+          break;
+        case 'action':
+          this.actionText.setText(
+            t('ff.msg.uses', {
+              actor: t(ev.actorNameKey),
+              action: t(ev.labelKey),
+            }),
+          );
+          if (ev.isLimitBreak) {
+            this.screenFlashColor = 0xfacc15;
+            this.screenFlashAlpha = 0.55;
+            SoundManager.combatLimitBreak();
+            this.setUnitAnim(ev.actorUid, 'cast', 520);
+          } else if (ev.element === 'physical') {
+            this.setUnitAnim(ev.actorUid, 'attack', 320);
+            SoundManager.combatSlash();
+          } else if (ev.element === 'fire') {
+            this.setUnitAnim(ev.actorUid, 'cast', 360);
+            SoundManager.combatFire();
+          } else if (ev.element === 'shock') {
+            this.setUnitAnim(ev.actorUid, 'cast', 360);
+            SoundManager.combatShock();
+          } else if (ev.element === 'cryo') {
+            this.setUnitAnim(ev.actorUid, 'cast', 360);
+            SoundManager.combatFreeze();
+          } else if (ev.element === 'heal') {
+            this.setUnitAnim(ev.actorUid, 'cast', 340);
+            SoundManager.combatHeal();
+          }
+          break;
+        case 'damage': {
+          const pos = this.getUnitScreenPos(ev.targetUid);
+          if (ev.isMiss) {
+            this.spawnFloat(t('ff.msg.miss'), pos.x, pos.y, '#cbd5e1', 20);
+          } else {
+            this.setUnitAnim(ev.targetUid, 'hit', 260);
+            this.spawnEffect(ev.targetUid, ev.element);
+            const tag = ev.isWeak
+              ? `${t('ff.msg.weak')} ${ev.amount}`
+              : ev.isResist
+                ? `${t('ff.msg.resist')} ${ev.amount}`
+                : ev.isCrit
+                  ? `${t('ff.msg.crit')} ${ev.amount}`
+                  : `${ev.amount}`;
+            const col = ev.isWeak
+              ? '#facc15'
+              : ev.isResist
+                ? '#94a3b8'
+                : ev.isCrit
+                  ? '#fb923c'
+                  : '#f8fafc';
+            this.spawnFloat(tag, pos.x, pos.y, col, ev.isWeak || ev.isCrit ? 26 : 22);
+            this.cameras.main.shake(ev.isWeak || ev.isCrit ? 150 : 75, ev.isWeak ? 0.008 : 0.003);
+          }
+          break;
+        }
+        case 'heal': {
+          const pos = this.getUnitScreenPos(ev.targetUid);
+          this.spawnEffect(ev.targetUid, 'heal');
+          this.spawnFloat(
+            ev.isSp ? `+${ev.amount} SP` : `+${ev.amount} HP`,
+            pos.x,
+            pos.y,
+            ev.isSp ? '#7dd3fc' : '#4ade80',
+            22,
+          );
+          break;
+        }
+        case 'scan': {
+          const pos = this.getUnitScreenPos(ev.targetUid);
+          SoundManager.combatScan();
+          this.spawnEffect(ev.targetUid, 'support');
+          this.spawnFloat(t('ff.msg.scanned'), pos.x, pos.y, '#7dd3fc', 20);
+          break;
+        }
+        case 'status': {
+          if (ev.applied && ev.status !== 'defending') {
+            const pos = this.getUnitScreenPos(ev.targetUid);
+            this.spawnFloat(this.getStatusLabel(ev.status), pos.x, pos.y - 24, '#e879f9', 16);
+          }
+          break;
+        }
+        case 'defend':
+          this.setUnitAnim(ev.actorUid, 'defend', 500);
+          SoundManager.combatBlock();
+          break;
+        case 'victory':
+          if (!this.resultShown) {
+            this.resultShown = true;
+            this.actionText.setText(t('ff.msg.victory'));
+            SoundManager.combatVictoryFanfare();
+            this.openResultOverlay(this.system.buildResult());
+          }
+          break;
+        case 'defeat':
+          if (!this.resultShown) {
+            this.resultShown = true;
+            this.actionText.setText(t('ff.msg.defeat'));
+            this.openResultOverlay(this.system.buildResult());
+          }
+          break;
+        case 'fled':
+          this.finishCombat();
+          break;
+      }
     }
   }
 
   update(_time: number, delta: number): void {
-    if (this.showingSelect || !this.system) return;
-
     const dtMs = Math.min(50, delta);
-
-    if (this.xrayTimerMs > 0) {
-      this.xrayTimerMs = Math.max(0, this.xrayTimerMs - dtMs);
-      if (this.xrayTimerMs <= 0) {
-        this.xrayContainer.setVisible(false);
-      }
-    }
-
-    if (this.bannerTimerMs > 0) {
-      this.bannerTimerMs = Math.max(0, this.bannerTimerMs - dtMs);
-      if (this.bannerTimerMs <= 0 && this.system.phase !== 'finish_him' && this.system.phase !== 'fatality_anim') {
-        this.bannerText.setVisible(false);
-        this.subBannerText.setVisible(false);
-      }
-    }
-
-    if (!this.moveListOpen) {
-      const input = this.samplePlayerInput();
-      this.system.step(dtMs, input);
-      this.drainSystemEvents();
-    }
-
-    this.updateSparks(dtMs);
-    this.renderFrame(dtMs);
-  }
-
-  private samplePlayerInput(): CombatInput {
-    const inp = emptyCombatInput();
-    inp.left = this.keys.a.isDown || this.keys.left.isDown;
-    inp.right = this.keys.d.isDown || this.keys.right.isDown;
-    inp.down = this.keys.s.isDown || this.keys.down.isDown;
-    inp.block = this.keys.space.isDown || this.keys.h.isDown;
-    inp.up = this.edgeQueue.up;
-    inp.highPunch = this.edgeQueue.highPunch;
-    inp.lowPunch = this.edgeQueue.lowPunch;
-    inp.highKick = this.edgeQueue.highKick;
-    inp.lowKick = this.edgeQueue.lowKick;
-    inp.special = this.edgeQueue.special;
-    inp.xray = this.edgeQueue.xray;
-    inp.mercy = this.edgeQueue.mercy;
-    this.resetEdgeQueue();
-    return inp;
-  }
-
-  private drainSystemEvents(): void {
-    const events: CombatEvent[] = this.system.consumeEvents();
-    for (const ev of events) {
-      switch (ev.type) {
-        case 'round_start':
-          this.roundLabelText.setText(
-            ev.round >= 3 ? t('combat.finalRound') : t('combat.round', { num: ev.round }),
-          );
-          this.showBanner(
-            ev.round >= 3 ? t('combat.finalRound') : t('combat.round', { num: ev.round }),
-            t('combat.ready'),
-            '#fef08a',
-            1150,
-          );
-          SoundManager.combatGong();
-          break;
-        case 'fight_start':
-          this.showBanner(t('combat.fight'), '', '#ef4444', 820);
-          SoundManager.combatGong();
-          break;
-        case 'hit':
-          this.spawnSparks(
-            ev.x,
-            ev.y,
-            ev.isFreeze ? 0x67e8f9 : 0xdc2626,
-            ev.moveId === 'uppercut' || ev.moveId === 'xray' ? 22 : 12,
-          );
-          this.cameras.main.shake(
-            ev.moveId === 'uppercut' || ev.moveId === 'xray' ? 200 : 85,
-            ev.moveId === 'uppercut' || ev.moveId === 'xray' ? 0.011 : 0.004,
-          );
-          if (ev.isPull) SoundManager.combatChain();
-          else if (ev.isFreeze) SoundManager.combatFreeze();
-          else if (ev.moveId === 'uppercut') SoundManager.combatUppercut();
-          else if (ev.moveId === 'high_kick' || ev.moveId === 'low_kick' || ev.moveId === 'sweep' || ev.moveId === 'jump_kick') SoundManager.combatKick();
-          else SoundManager.combatPunch(ev.moveId === 'special_dash' || ev.moveId === 'special_shadow');
-          break;
-        case 'block':
-          this.spawnSparks(ev.x, ev.y, 0x38bdf8, 8);
-          SoundManager.combatBlock();
-          break;
-        case 'projectile':
-          if (ev.kind === 'spear') SoundManager.combatChain();
-          else if (ev.kind === 'cryo') SoundManager.combatFreeze();
-          else SoundManager.combatProjectile();
-          break;
-        case 'xray':
-          this.xrayTimerMs = 420;
-          this.xrayContainer.setVisible(true);
-          this.cameras.main.flash(180, 220, 40, 40);
-          this.cameras.main.shake(320, 0.016);
-          SoundManager.combatXray();
-          break;
-        case 'toasty':
-          this.triggerToasty();
-          break;
-        case 'flawless':
-          this.showBanner(t('combat.flawless'), '', '#facc15', 1400);
-          break;
-        case 'ko':
-          this.showBanner(t('combat.ko'), '', '#ef4444', 1200);
-          SoundManager.combatGong();
-          break;
-        case 'time_over':
-          this.showBanner(t('combat.timeOver'), '', '#facc15', 1400);
-          break;
-        case 'finish_him':
-          this.fatalityDimRect.setAlpha(0.55);
-          this.showBanner(t('combat.finishHim'), '', '#ef4444', 6500);
-          this.finishHintText.setText(t('combat.ui.finishHint')).setVisible(true);
-          SoundManager.combatFinishHim();
-          break;
-        case 'fatality':
-          this.finishHintText.setVisible(false);
-          this.fatalityDimRect.setAlpha(0.8);
-          this.showBanner(t('combat.fatality'), t(this.system.playerDef.nameKey).toUpperCase(), '#dc2626', 2500);
-          this.cameras.main.flash(320, 200, 0, 20);
-          this.cameras.main.shake(450, 0.018);
-          this.spawnSparks(this.system.enemy.x, this.system.enemy.y - 96, 0xdc2626, 46);
-          SoundManager.combatFatality();
-          break;
-        case 'mercy':
-          this.finishHintText.setVisible(false);
-          this.showBanner(t('combat.mercy'), '', '#5eead4', 1600);
-          SoundManager.rescue();
-          break;
-        case 'match_over':
-          this.finishHintText.setVisible(false);
-          if (!this.resultShown) {
-            this.resultShown = true;
-            this.openResultOverlay(this.system.buildResult(false));
-          }
-          break;
-      }
-    }
-  }
-
-  private showBanner(title: string, subtitle: string, color: string, durationMs: number): void {
-    this.bannerText.setText(title).setColor(color).setVisible(true).setScale(1.35);
-    this.tweens.add({
-      targets: this.bannerText,
-      scale: 1,
-      duration: 210,
-      ease: 'Back.easeOut',
-    });
-    if (subtitle) {
-      this.subBannerText.setText(subtitle).setVisible(true);
-    } else {
-      this.subBannerText.setVisible(false);
-    }
-    this.bannerTimerMs = durationMs;
-  }
-
-  private triggerToasty(): void {
-    const { width } = this.scale;
-    SoundManager.combatToasty();
-    this.tweens.killTweensOf(this.toastyContainer);
-    this.toastyContainer.x = width + 180;
-    this.tweens.add({
-      targets: this.toastyContainer,
-      x: width - 92,
-      duration: 180,
-      ease: 'Back.easeOut',
-      hold: 750,
-      yoyo: true,
-    });
-  }
-
-  private spawnSparks(x: number, y: number, color: number, count: number): void {
-    for (let i = 0; i < count; i += 1) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 120 + Math.random() * 340;
-      this.sparks.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 90,
-        life: 0.35 + Math.random() * 0.25,
-        maxLife: 0.6,
-        size: 3 + Math.random() * 5,
-        color,
-      });
-    }
-  }
-
-  private updateSparks(dtMs: number): void {
     const dt = dtMs / 1000;
-    for (let i = this.sparks.length - 1; i >= 0; i -= 1) {
-      const s = this.sparks[i];
-      s.life -= dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.vy += 680 * dt;
-      if (s.life <= 0) this.sparks.splice(i, 1);
+    this.timeMs += dtMs;
+
+    if (!this.resultShown) {
+      this.system.step(dtMs);
+      this.drainEvents();
     }
+
+    // Decrement anim timers
+    for (const [uid, anim] of this.unitAnims.entries()) {
+      anim.timerMs -= dtMs;
+      if (anim.timerMs <= 0) this.unitAnims.delete(uid);
+    }
+
+    // Update floating texts
+    for (let i = this.floats.length - 1; i >= 0; i -= 1) {
+      const fl = this.floats[i];
+      fl.life -= dt;
+      fl.y += fl.vy * dt;
+      fl.vy *= 0.94;
+      if (fl.life <= 0) this.floats.splice(i, 1);
+    }
+
+    // Update spell VFX
+    for (let i = this.effects.length - 1; i >= 0; i -= 1) {
+      this.effects[i].life -= dt;
+      if (this.effects[i].life <= 0) this.effects.splice(i, 1);
+    }
+
+    if (this.screenFlashAlpha > 0) {
+      this.screenFlashAlpha = Math.max(0, this.screenFlashAlpha - dt * 1.4);
+    }
+
+    this.renderFrame();
+    this.rebuildCommandMenu(false);
   }
 
-  private renderFrame(dtMs: number): void {
-    const sys = this.system;
-    const fg = this.fighterGraphics;
+  private renderFrame(): void {
+    const ug = this.unitGraphics;
     const fx = this.fxGraphics;
     const hg = this.hudGraphics;
 
-    fg.clear();
+    ug.clear();
     fx.clear();
     hg.clear();
 
-    // Draw fighters
-    drawFighter(
-      fg,
-      sys.player,
-      sys.playerDef,
-      sys.matchTimeMs,
-      this.mode === 'rpg' ? GameState.permanentLosses : undefined,
-      this.mode === 'rpg' ? GameState.prostheticLimbs : [],
-    );
-    drawFighter(fg, sys.enemy, sys.enemyDef, sys.matchTimeMs);
+    const activeHero = this.system.getActiveHero();
 
-    // Draw projectiles (including Scorpion Spear chain back to attacker!)
-    for (const p of sys.projectiles) {
-      this.drawProjectile(fx, p);
-    }
+    // Draw enemies (left formation)
+    this.system.enemies.forEach((enemy, idx) => {
+      const pos = ENEMY_POSITIONS[idx] ?? ENEMY_POSITIONS[0];
+      const overrideAnim = this.unitAnims.get(enemy.uid)?.state;
+      const anim: BattleAnimState = !enemy.alive
+        ? 'dead'
+        : overrideAnim ?? 'idle';
 
-    // Draw sparks
-    for (const s of this.sparks) {
-      const alpha = Math.max(0, s.life / s.maxLife);
-      fx.fillStyle(s.color, alpha);
-      fx.fillCircle(s.x, s.y, s.size * alpha);
-    }
+      drawBattleUnit(ug, enemy, pos.x, pos.y, this.timeMs, anim);
 
-    // Smooth delayed damage drain bars (classic fighting game feel)
-    const pRatio = Math.max(0, sys.player.hp / sys.player.maxHp);
-    const eRatio = Math.max(0, sys.enemy.hp / sys.enemy.maxHp);
-    this.playerDrainHp = pRatio < this.playerDrainHp
-      ? Math.max(pRatio, this.playerDrainHp - dtMs * 0.00045)
-      : pRatio;
-    this.enemyDrainHp = eRatio < this.enemyDrainHp
-      ? Math.max(eRatio, this.enemyDrainHp - dtMs * 0.00045)
-      : eRatio;
+      // Highlight targeted enemy with golden diamond pointer
+      const isTargeted =
+        this.menuMode === 'target_enemy' &&
+        this.menuOptions[this.menuIndex]?.label === t(enemy.nameKey);
+      if (isTargeted && enemy.alive) {
+        const py = pos.y - 148 + Math.sin(this.timeMs * 0.01) * 5;
+        fx.fillStyle(0xfacc15, 1);
+        fx.fillTriangle(pos.x, py + 14, pos.x - 10, py, pos.x + 10, py);
+      }
 
-    // Top-left Alex Health Bar (410x26)
-    const barW = 420;
-    const barH = 26;
-    const barY = 48;
-    hg.fillStyle(0x090c12, 0.92);
-    hg.lineStyle(3, 0xfacc15, 0.95);
-    hg.fillRect(36, barY, barW, barH);
-    hg.fillStyle(0xdc2626, 0.85);
-    hg.fillRect(36, barY, barW * this.playerDrainHp, barH);
-    hg.fillStyle(pRatio < 0.25 ? 0xf97316 : 0x22c55e, 1);
-    hg.fillRect(36, barY, barW * pRatio, barH);
-    hg.strokeRect(36, barY, barW, barH);
+      // Enemy overhead HP bar
+      const bw = enemy.isBoss ? 116 : 86;
+      const bx = pos.x - bw / 2;
+      const by = pos.y - 122;
+      this.enemyLabels[idx]?.setVisible(enemy.alive);
+      if (enemy.alive) {
+        hg.fillStyle(0x020617, 0.9);
+        hg.fillRect(bx, by, bw, 8);
+        const pct = Math.max(0, enemy.hp / enemy.maxHp);
+        hg.fillStyle(pct < 0.3 ? 0xef4444 : 0x22c55e, 1);
+        hg.fillRect(bx + 1, by + 1, (bw - 2) * pct, 6);
+        hg.lineStyle(1, 0xe2e8f0, 0.8);
+        hg.strokeRect(bx, by, bw, 8);
+      }
 
-    // Top-right Enemy Health Bar (drains inward)
-    const eBarX = ARENA_WIDTH - 36 - barW;
-    hg.fillStyle(0x090c12, 0.92);
-    hg.fillRect(eBarX, barY, barW, barH);
-    const eDrainW = barW * this.enemyDrainHp;
-    hg.fillStyle(0xfacc15, 0.85);
-    hg.fillRect(eBarX + (barW - eDrainW), barY, eDrainW, barH);
-    const eFillW = barW * eRatio;
-    hg.fillStyle(0xef4444, 1);
-    hg.fillRect(eBarX + (barW - eFillW), barY, eFillW, barH);
-    hg.strokeRect(eBarX, barY, barW, barH);
+      // Revealed Libra Scan info
+      const scanTxt = this.enemyScanTexts[idx];
+      if (scanTxt) {
+        if (enemy.alive && enemy.scanned) {
+          const weak = enemy.weakTo.map((e) => t(`elem.${e}`)).join(', ') || '—';
+          const res = enemy.resists.map((e) => t(`elem.${e}`)).join(', ') || '—';
+          scanTxt
+            .setText(`${enemy.hp}/${enemy.maxHp} HP  •  ${t('ff.hud.weak')}: ${weak}  •  ${t('ff.hud.resist')}: ${res}`)
+            .setVisible(true);
+        } else {
+          scanTxt.setVisible(false);
+        }
+      }
+    });
 
-    // Round Win Medallions
-    for (let i = 0; i < 2; i += 1) {
-      hg.fillStyle(i < sys.player.roundsWon ? 0xfacc15 : 0x1e293b, 1);
-      hg.lineStyle(2, 0xfef08a, 0.8);
-      hg.fillCircle(50 + i * 28, 96, 9);
-      hg.strokeCircle(50 + i * 28, 96, 9);
+    // Draw heroes (right formation)
+    this.system.heroes.forEach((hero, idx) => {
+      const pos = HERO_POSITIONS[idx];
+      const isReady = activeHero?.uid === hero.uid;
+      const overrideAnim = this.unitAnims.get(hero.uid)?.state;
+      const anim: BattleAnimState = !hero.alive
+        ? 'dead'
+        : overrideAnim ?? (isReady ? 'step_forward' : 'idle');
 
-      hg.fillStyle(i < sys.enemy.roundsWon ? 0xfacc15 : 0x1e293b, 1);
-      hg.fillCircle(ARENA_WIDTH - 50 - i * 28, 96, 9);
-      hg.strokeCircle(ARENA_WIDTH - 50 - i * 28, 96, 9);
-    }
-
-    // Center timer box
-    hg.fillStyle(0x1f090d, 0.95);
-    hg.lineStyle(3, 0xfacc15, 1);
-    hg.fillRoundedRect(ARENA_WIDTH / 2 - 42, 16, 84, 58, 10);
-    hg.strokeRoundedRect(ARENA_WIDTH / 2 - 42, 16, 84, 58, 10);
-    this.timerText.setText(String(Math.ceil(sys.roundTimeSec)).padStart(2, '0'));
-
-    // Bottom Kombat Meters (0-100%)
-    const mW = 300;
-    const mH = 18;
-    const mY = 656;
-    const pMeter = sys.player.meter / MAX_METER;
-    const eMeter = sys.enemy.meter / MAX_METER;
-    const pReady = sys.player.meter >= MAX_METER;
-
-    hg.fillStyle(0x090c12, 0.9);
-    hg.lineStyle(2, pReady ? 0xfef08a : 0x38bdf8, 1);
-    hg.fillRect(36, mY, mW, mH);
-    hg.fillStyle(pReady ? 0xfacc15 : 0x38bdf8, 1);
-    hg.fillRect(36, mY, mW * pMeter, mH);
-    hg.strokeRect(36, mY, mW, mH);
-
-    hg.lineStyle(2, eMeter >= 1 ? 0xfef08a : 0xf87171, 1);
-    hg.fillRect(ARENA_WIDTH - 36 - mW, mY, mW, mH);
-    hg.fillStyle(eMeter >= 1 ? 0xfacc15 : 0xef4444, 1);
-    hg.fillRect(ARENA_WIDTH - 36 - mW * eMeter, mY, mW * eMeter, mH);
-    hg.strokeRect(ARENA_WIDTH - 36 - mW, mY, mW, mH);
-
-    this.playerMeterText.setText(
-      pReady
-        ? t('combat.ui.xrayReady')
-        : t('combat.ui.meterLabel', { pct: Math.round(sys.player.meter) }),
-    );
-    this.enemyMeterText.setText(
-      t('combat.ui.meterLabel', { pct: Math.round(sys.enemy.meter) }),
-    );
-
-    // Live Combo Callout
-    if (sys.player.comboCount >= 2) {
-      this.comboText
-        .setOrigin(0, 0.5)
-        .setPosition(44, 168)
-        .setText(
-          t('combat.combo', {
-            hits: sys.player.comboCount,
-            dmg: sys.player.comboDamage,
-          }),
-        )
-        .setVisible(true);
-    } else if (sys.enemy.comboCount >= 2) {
-      this.comboText
-        .setOrigin(1, 0.5)
-        .setPosition(ARENA_WIDTH - 44, 168)
-        .setText(
-          t('combat.combo', {
-            hits: sys.enemy.comboCount,
-            dmg: sys.enemy.comboDamage,
-          }),
-        )
-        .setVisible(true);
-    } else {
-      this.comboText.setVisible(false);
-    }
-  }
-
-  private drawProjectile(g: Phaser.GameObjects.Graphics, p: CombatProjectile): void {
-    const color = parseInt(p.color.replace('#', ''), 16);
-    if (p.kind === 'spear') {
-      // Metallic chain line connecting spear back to attacker
-      g.lineStyle(5, 0x94a3b8, 0.95);
-      g.beginPath();
-      g.moveTo(p.originX, p.originY);
-      g.lineTo(p.x, p.y);
-      g.strokePath();
-      g.fillStyle(0xfef08a, 1);
-      g.fillTriangle(
-        p.x + p.facing * 22,
-        p.y,
-        p.x - p.facing * 8,
-        p.y - 10,
-        p.x - p.facing * 8,
-        p.y + 10,
+      drawBattleUnit(
+        ug,
+        hero,
+        pos.x,
+        pos.y,
+        this.timeMs,
+        anim,
+        hero.id === 'alex' && this.mode === 'rpg' ? GameState.permanentLosses : undefined,
+        hero.id === 'alex' && this.mode === 'rpg' ? GameState.prostheticLimbs : [],
       );
-    } else if (p.kind === 'cryo') {
-      g.fillStyle(0x67e8f9, 0.92);
-      g.lineStyle(2, 0xe0f2fe, 1);
-      g.fillCircle(p.x, p.y, 18);
-      g.strokeCircle(p.x, p.y, 20);
-    } else if (p.kind === 'bolt') {
-      g.lineStyle(6, 0x67e8f9, 1);
-      g.beginPath();
-      g.moveTo(p.x - p.facing * 36, p.y - 8);
-      g.lineTo(p.x - p.facing * 12, p.y + 10);
-      g.lineTo(p.x + p.facing * 14, p.y - 6);
-      g.lineTo(p.x + p.facing * 36, p.y + 4);
-      g.strokePath();
-    } else {
-      g.fillStyle(color, 0.95);
-      g.fillCircle(p.x, p.y, 16);
-      g.fillStyle(0xffffff, 0.7);
-      g.fillCircle(p.x + p.facing * 5, p.y - 3, 6);
+
+      if (isReady && hero.alive) {
+        const py = pos.y - 128 + Math.sin(this.timeMs * 0.01) * 5;
+        fx.fillStyle(0xfacc15, 1);
+        fx.fillTriangle(pos.x - 32, py + 14, pos.x - 42, py, pos.x - 22, py);
+      }
+      const isAllyTargeted =
+        this.menuMode === 'target_ally' &&
+        this.menuOptions[this.menuIndex]?.label === t(hero.nameKey);
+      if (isAllyTargeted && hero.alive) {
+        const py = pos.y - 134 + Math.sin(this.timeMs * 0.012) * 5;
+        fx.fillStyle(0x4ade80, 1);
+        fx.fillTriangle(pos.x, py + 14, pos.x - 10, py, pos.x + 10, py);
+      }
+    });
+
+    // Spell VFX bursts
+    for (const ef of this.effects) {
+      const p = ef.life / ef.maxLife;
+      const r = 24 + (1 - p) * 54;
+      if (ef.kind === 'shock') {
+        fx.lineStyle(5 * p, ef.color, p);
+        fx.beginPath();
+        fx.moveTo(ef.x - 14, ef.y - 120);
+        fx.lineTo(ef.x + 18, ef.y - 60);
+        fx.lineTo(ef.x - 10, ef.y - 18);
+        fx.lineTo(ef.x + 8, ef.y + 18);
+        fx.strokePath();
+      } else if (ef.kind === 'physical') {
+        fx.lineStyle(7 * p, ef.color, p);
+        fx.beginPath();
+        fx.moveTo(ef.x - 42, ef.y - 36);
+        fx.lineTo(ef.x + 42, ef.y + 36);
+        fx.strokePath();
+      } else {
+        fx.fillStyle(ef.color, p * 0.48);
+        fx.fillCircle(ef.x, ef.y, r);
+        fx.lineStyle(3, 0xffffff, p * 0.8);
+        fx.strokeCircle(ef.x, ef.y, r * 0.72);
+      }
     }
+
+    if (this.screenFlashAlpha > 0) {
+      fx.fillStyle(this.screenFlashColor, this.screenFlashAlpha);
+      fx.fillRect(0, 0, this.scale.width, this.scale.height);
+    }
+
+    // Classic FF Blue-Gradient Panels
+    this.drawBlueBox(hg, 20, 12, 1240, 48);
+    this.drawBlueBox(hg, 20, 476, 420, 218);
+    this.drawBlueBox(hg, 456, 476, 804, 218);
+
+    // Draw Hero Gauges (HP / SP / ATB / LIMIT)
+    this.system.heroes.forEach((hero, idx) => {
+      const ry = 524 + idx * 54;
+      const row = this.heroRowTexts[idx];
+      const isReady = activeHero?.uid === hero.uid;
+      row.name.setColor(!hero.alive ? '#64748b' : isReady ? '#fef08a' : '#f8fafc');
+      row.hp.setText(`${hero.hp}/${hero.maxHp}`);
+      row.sp.setText(`${hero.sp}/${hero.maxSp}`);
+      const statuses = Object.keys(hero.statuses)
+        .map((s) => this.getStatusLabel(s as CombatStatusId))
+        .join(' · ');
+      row.status.setText(statuses);
+
+      // HP bar
+      const hpPct = Math.max(0, hero.hp / hero.maxHp);
+      hg.fillStyle(0x020617, 0.9);
+      hg.fillRect(650, ry + 21, 122, 8);
+      hg.fillStyle(hpPct < 0.25 ? 0xef4444 : hpPct < 0.55 ? 0xfacc15 : 0x22c55e, 1);
+      hg.fillRect(651, ry + 22, 120 * hpPct, 6);
+
+      // SP bar
+      const spPct = Math.max(0, hero.sp / hero.maxSp);
+      hg.fillStyle(0x020617, 0.9);
+      hg.fillRect(792, ry + 21, 98, 8);
+      hg.fillStyle(0x38bdf8, 1);
+      hg.fillRect(793, ry + 22, 96 * spPct, 6);
+
+      // ATB gauge
+      const atbPct = Math.max(0, hero.atb / MAX_ATB);
+      hg.fillStyle(0x020617, 0.9);
+      hg.fillRect(916, ry + 13, 166, 12);
+      hg.fillStyle(isReady || atbPct >= 1 ? 0xfacc15 : 0x38bdf8, 1);
+      hg.fillRect(917, ry + 14, 164 * atbPct, 10);
+      hg.lineStyle(1, 0xe2e8f0, 0.75);
+      hg.strokeRect(916, ry + 13, 166, 12);
+
+      // LIMIT Break gauge
+      const limPct = Math.max(0, hero.limit / MAX_LIMIT);
+      hg.fillStyle(0x020617, 0.9);
+      hg.fillRect(1105, ry + 13, 132, 12);
+      hg.fillStyle(limPct >= 1 ? (Math.floor(this.timeMs / 180) % 2 === 0 ? 0xfef08a : 0xf97316) : 0xd97706, 1);
+      hg.fillRect(1106, ry + 14, 130 * limPct, 10);
+      hg.lineStyle(1, limPct >= 1 ? 0xfef08a : 0x94a3b8, 0.85);
+      hg.strokeRect(1105, ry + 13, 132, 12);
+      row.limitBadge.setText(limPct >= 1 ? 'LIMIT!' : '');
+    });
+
+    // Pool-rendered floating numbers
+    while (this.floatPool.length < this.floats.length) {
+      this.floatPool.push(
+        this.add.text(0, 0, '', {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontStyle: 'bold',
+          stroke: '#000000',
+          strokeThickness: 5,
+        }).setOrigin(0.5).setDepth(30),
+      );
+    }
+    this.floatPool.forEach((txt, idx) => {
+      const fl = this.floats[idx];
+      if (!fl) {
+        txt.setVisible(false);
+        return;
+      }
+      txt
+        .setVisible(true)
+        .setPosition(fl.x, fl.y)
+        .setText(fl.text)
+        .setColor(fl.color)
+        .setFontSize(fl.size)
+        .setAlpha(Math.max(0, Math.min(1, fl.life / fl.maxLife)));
+    });
   }
 
   private openResultOverlay(result: CombatResult): void {
     this.resultContainer?.destroy();
     const { width, height } = this.scale;
-    const c = this.add.container(0, 0).setDepth(45);
+    const c = this.add.container(0, 0).setDepth(42);
+    c.add(this.add.rectangle(width / 2, height / 2, width, height, 0x020617, 0.72));
 
-    c.add(this.add.rectangle(width / 2, height / 2, width, height, 0x05070b, 0.72));
-    c.add(
-      this.add.rectangle(width / 2, height / 2, 620, 420, 0x111827, 0.97)
-        .setStrokeStyle(3, result.won ? 0xfacc15 : 0xef4444, 1),
-    );
-
-    const winnerName = result.won
-      ? t(this.system.playerDef.nameKey).toUpperCase()
-      : t(this.system.enemyDef.nameKey).toUpperCase();
+    const box = this.add.graphics();
+    this.drawBlueBox(box, width / 2 - 290, height / 2 - 190, 580, 380);
+    c.add(box);
 
     c.add(
-      this.add.text(width / 2, height / 2 - 150, t('combat.wins', { name: winnerName }), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '36px',
-        fontStyle: 'bold',
-        color: result.won ? '#fef08a' : '#f87171',
-        stroke: '#000000',
-        strokeThickness: 6,
-      }).setOrigin(0.5),
+      this.add.text(
+        width / 2,
+        height / 2 - 140,
+        result.won ? t('ff.result.victory') : t('ff.result.defeat'),
+        {
+          fontFamily: 'Segoe UI, system-ui, sans-serif',
+          fontSize: '36px',
+          fontStyle: 'bold',
+          color: result.won ? '#fef08a' : '#f87171',
+          stroke: '#000000',
+          strokeThickness: 6,
+        },
+      ).setOrigin(0.5),
     );
 
-    const badgeLines: string[] = [];
-    if (result.performedFatality) badgeLines.push(`☠ ${t('combat.fatality')}`);
-    if (result.performedMercy) badgeLines.push(`✦ ${t('combat.mercy')}`);
-    if (result.flawlessVictory) badgeLines.push(`★ ${t('combat.flawless')}`);
-
-    const statsLines = [
-      t('combat.result.rounds', { p: result.playerRounds, e: result.enemyRounds }),
-      t('combat.result.maxCombo', { hits: result.maxCombo }),
+    const lines = [
+      t('ff.result.turns', { count: result.turnsTaken }),
+      t('ff.result.weaknesses', { count: result.weaknessesHit }),
+      t('ff.result.limits', { count: result.limitBreaksUsed }),
     ];
     if (this.mode === 'rpg' && result.won) {
-      statsLines.push(t('combat.result.credits', { amount: result.rewardCredits }));
+      lines.push(t('combat.result.credits', { amount: result.rewardCredits }));
       if (result.rewardLoot.length > 0) {
         const names = result.rewardLoot
           .map((l) => {
@@ -1205,27 +1209,19 @@ export class CombatScene extends Phaser.Scene {
             return `${def ? t(def.nameKey) : l.itemId} x${l.quantity}`;
           })
           .join(', ');
-        statsLines.push(t('combat.result.loot', { items: names }));
+        lines.push(t('combat.result.loot', { items: names }));
       }
     }
     if (this.mode === 'rpg' && result.injuriesSustained.length > 0) {
-      const injNames = result.injuriesSustained.map((i) => t(`injury.${i}`)).join(', ');
-      statsLines.push(t('combat.result.injuries', { list: injNames }));
-    }
-
-    if (badgeLines.length > 0) {
-      c.add(
-        this.add.text(width / 2, height / 2 - 98, badgeLines.join('   •   '), {
-          fontFamily: 'Segoe UI, system-ui, sans-serif',
-          fontSize: '18px',
-          fontStyle: 'bold',
-          color: '#facc15',
-        }).setOrigin(0.5),
+      lines.push(
+        t('combat.result.injuries', {
+          list: result.injuriesSustained.map((i) => t(`injury.${i}`)).join(', '),
+        }),
       );
     }
 
     c.add(
-      this.add.text(width / 2, height / 2 - 14, statsLines.join('\n'), {
+      this.add.text(width / 2, height / 2 - 12, lines.join('\n'), {
         fontFamily: 'Segoe UI, system-ui, sans-serif',
         fontSize: '17px',
         color: '#e2e8f0',
@@ -1234,92 +1230,28 @@ export class CombatScene extends Phaser.Scene {
       }).setOrigin(0.5),
     );
 
-    if (this.mode === 'rpg') {
-      const btn = this.add
-        .rectangle(width / 2, height / 2 + 132, 310, 52, 0x22c55e)
-        .setStrokeStyle(2, 0xfef08a, 1)
-        .setInteractive({ useHandCursor: true });
-      const txt = this.add.text(width / 2, height / 2 + 132, t('combat.result.returnBtn'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '18px',
-        fontStyle: 'bold',
-        color: '#052e16',
-      }).setOrigin(0.5);
-      btn.on('pointerdown', () => this.finishRpgCombat(false));
-      c.add([btn, txt]);
-    } else {
-      const btns: Array<{ x: number; label: string; color: number; action: () => void }> = [
-        {
-          x: width / 2 - 190,
-          label: t('combat.result.rematchBtn'),
-          color: 0xdc2626,
-          action: () => this.startMatch(this.enemyId),
-        },
-        {
-          x: width / 2,
-          label: t('combat.result.nextBtn'),
-          color: 0x0284c7,
-          action: () => {
-            const nextIdx = (ENEMY_LIST.indexOf(this.enemyId) + 1) % ENEMY_LIST.length;
-            this.selectedIndex = nextIdx;
-            this.startMatch(ENEMY_LIST[nextIdx]);
-          },
-        },
-        {
-          x: width / 2 + 190,
-          label: t('combat.result.selectBtn'),
-          color: 0x334155,
-          action: () => {
-            this.resultContainer?.destroy();
-            this.resultContainer = null;
-            this.resultShown = false;
-            this.showingSelect = true;
-            this.setCombatHudVisible(false);
-            this.openFighterSelect();
-          },
-        },
-      ];
-
-      for (const b of btns) {
-        const rect = this.add
-          .rectangle(b.x, height / 2 + 116, 174, 46, b.color)
-          .setStrokeStyle(2, 0xfacc15, 0.85)
-          .setInteractive({ useHandCursor: true });
-        const lbl = this.add.text(b.x, height / 2 + 116, b.label, {
-          fontFamily: 'Segoe UI, system-ui, sans-serif',
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#fef08a',
-        }).setOrigin(0.5);
-        rect.on('pointerdown', () => {
-          SoundManager.uiClick();
-          b.action();
-        });
-        c.add([rect, lbl]);
-      }
-
-      const menuBtn = this.add
-        .rectangle(width / 2, height / 2 + 174, 210, 38, 0x1e293b)
-        .setStrokeStyle(1.5, 0x64748b, 1)
-        .setInteractive({ useHandCursor: true });
-      const menuLbl = this.add.text(width / 2, height / 2 + 174, t('combat.result.menuBtn'), {
-        fontFamily: 'Segoe UI, system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#e2e8f0',
-      }).setOrigin(0.5);
-      menuBtn.on('pointerdown', () => {
-        SoundManager.uiClick();
-        this.scene.start('TitleScene');
-      });
-      c.add([menuBtn, menuLbl]);
-    }
+    const btn = this.add
+      .rectangle(width / 2, height / 2 + 128, 310, 50, 0x2563eb)
+      .setStrokeStyle(2, 0xfef08a, 1)
+      .setInteractive({ useHandCursor: true });
+    const txt = this.add.text(width / 2, height / 2 + 128, t('combat.result.returnBtn'), {
+      fontFamily: 'Segoe UI, system-ui, sans-serif',
+      fontSize: '17px',
+      fontStyle: 'bold',
+      color: '#fef08a',
+    }).setOrigin(0.5);
+    btn.on('pointerdown', () => this.finishCombat());
+    c.add([btn, txt]);
 
     this.resultContainer = c;
   }
 
-  private finishRpgCombat(fled: boolean): void {
-    const result = this.system.buildResult(fled);
+  private finishCombat(): void {
+    const result = this.system.buildResult();
+    if (this.mode === 'arena') {
+      this.scene.start('TitleScene');
+      return;
+    }
     this.scene.stop('CombatScene');
     EventBus.emit('combat:complete', result);
   }

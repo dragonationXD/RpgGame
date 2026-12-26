@@ -75,7 +75,7 @@ f:\RPG_Game
 │   │   ├── party.ts              # 5-person squad & tool upgrade recipes
 │   │   ├── npcs.ts               # Base Camp NPCs & shop/intel catalogs
 │   │   ├── missingPersons.ts     # 5 missing people (alive/deceased/dynamic)
-│   │   ├── enemies.ts            # 5 Mortal Kombat-inspired rival fighters & patrols
+│   │   ├── enemies.ts            # 3-hero FF squad, 5 bosses + adds, encounters & combat items
 │   │   └── worldMap.ts           # 60x45 tilemap, zones, pickups, obstacles, hazards, allergens
 │   ├── systems/                  # Pure, unit-testable headless RPG logic
 │   │   ├── AllergySystem.ts
@@ -84,7 +84,7 @@ f:\RPG_Game
 │   │   ├── InvestigationSystem.ts
 │   │   ├── PhysicalLaborSystem.ts
 │   │   ├── DoctorMinigameSystem.ts
-│   │   └── CombatSystem.ts       # Mortal Kombat-inspired 2D fighting engine
+│   │   └── CombatSystem.ts       # Final Fantasy-inspired ATB strategic RPG engine
 │   ├── assets/
 │   │   └── TextureGenerator.ts   # Procedural Canvas texture generator (incl. face close-up & rivals)
 │   ├── scenes/
@@ -92,8 +92,8 @@ f:\RPG_Game
 │   │   ├── TitleScene.ts         # Bilingual title & start screen
 │   │   ├── WorldScene.ts         # Exploration, F pickup/labor, I interact, enemy patrols, allergens
 │   │   ├── DoctorMinigameScene.ts# Doctor POV surgical minigame (body + face zoom, fatal errors)
-│   │   ├── FighterRenderer.ts    # Articulated side-view fighter renderer
-│   │   └── CombatScene.ts        # Mortal Kombat-inspired arena, select screen, X-Ray & Fatality
+│   │   ├── FighterRenderer.ts    # Side-view RPG hero, boss & drone renderer
+│   │   └── CombatScene.ts        # Final Fantasy-inspired ATB battle scene & menus
 │   └── ui/
 │       ├── UIManager.ts          # Modal router & global hotkeys (E, P, M, L, Esc)
 │       ├── HudView.ts            # Vitals, injuries, minimap, action strip
@@ -122,7 +122,7 @@ f:\RPG_Game
 - `Esc`: Close active modal (`UIManager`).
 - `1–7`: Select surgical instrument inside `DoctorMinigameScene`.
 - `Click Face` / `Backspace`: Zoom into Alex's centered face view / return to body view inside `DoctorMinigameScene`.
-- **CombatScene (Mortal Kombat Arena & Field Battles)**: `A/D` or `←/→` Move, `W/↑` Jump, `S/↓` Crouch, `J` High Punch (`S+J` Uppercut), `K` Low Punch (Mercy during `FINISH HIM!`), `U` High Kick, `I` Low Kick (`S+I` Sweep), `Space/H` Block (`S+Space` Low Block), `F` Special Move (`S+F` / `B+F` alternate, or Fatality during `FINISH HIM!`), `O` X-Ray Super (100% meter), `Tab` Move List overlay, `L` Language toggle, `Esc` Retreat/Back.
+- **CombatScene (Final Fantasy ATB Strategic Battles)**: `W/S` or `↑/↓` Navigate command/target menu, `Enter`/`Space` or `Mouse Click` Confirm action or pick target directly on battlefield, `Esc`/`Backspace` Back / Flee, `L` Language toggle.
 - Never attach duplicate global `E`/`P`/`M`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `WorldScene` sets `modalBlocked = true` and zeroes player velocity.
 
 ## 7. Extending the Game

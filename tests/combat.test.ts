@@ -1,279 +1,163 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core/GameState';
-import {
-  ARENA_FLOOR_Y,
-  CombatSystem,
-  emptyCombatInput,
-  INTRO_DURATION_MS,
-  MAX_METER,
-} from '../src/systems/CombatSystem';
+import { CombatSystem, MAX_ATB, MAX_LIMIT } from '../src/systems/CombatSystem';
 
-function advancePastIntro(sys: CombatSystem): void {
-  const steps = Math.ceil((INTRO_DURATION_MS + 100) / 50);
-  for (let i = 0; i < steps; i += 1) {
-    sys.step(50, emptyCombatInput(), emptyCombatInput());
-  }
-  sys.consumeEvents();
-}
-
-function advanceMs(
-  sys: CombatSystem,
-  totalMs: number,
-  playerInput = emptyCombatInput(),
-  enemyInput = emptyCombatInput(),
-): void {
-  let rem = totalMs;
-  while (rem > 0) {
-    const dt = Math.min(25, rem);
-    sys.step(dt, playerInput, enemyInput);
-    rem -= dt;
+function chargeUntilHeroReady(sys: CombatSystem, targetHeroId?: string): void {
+  for (let i = 0; i < 120; i += 1) {
+    if (sys.phase === 'awaiting_command') {
+      const hero = sys.getActiveHero();
+      if (!targetHeroId || hero?.id === targetHeroId) return;
+      sys.executeDefend();
+    }
+    sys.step(100);
   }
 }
 
-describe('CombatSystem (Mortal Kombat Engine)', () => {
-  it('handles movement, jumping gravity, crouching, and auto-facing', () => {
-    const sys = new CombatSystem('scorch', { rng: () => 0.5 });
-    advancePastIntro(sys);
-    expect(sys.phase).toBe('fighting');
-
-    const startX = sys.player.x;
-    advanceMs(sys, 250, { ...emptyCombatInput(), right: true });
-    expect(sys.player.x).toBeGreaterThan(startX);
-
-    // Jump rises then returns to arena floor via gravity
-    sys.step(16, { ...emptyCombatInput(), up: true }, emptyCombatInput());
-    advanceMs(sys, 180);
-    expect(sys.player.y).toBeLessThan(ARENA_FLOOR_Y);
-    advanceMs(sys, 900);
-    expect(sys.player.y).toBe(ARENA_FLOOR_Y);
-
-    // Crouch
-    sys.step(20, { ...emptyCombatInput(), down: true }, emptyCombatInput());
-    expect(sys.player.state).toBe('crouch');
-
-    // Auto-facing flips when fighters cross over
-    sys.player.x = 920;
-    sys.enemy.x = 500;
-    sys.step(20, emptyCombatInput(), emptyCombatInput());
-    expect(sys.player.facing).toBe(-1);
-    expect(sys.enemy.facing).toBe(1);
-  });
-
-  it('enforces high/mid/low/overhead guard rules', () => {
+describe('CombatSystem (Final Fantasy ATB Strategic RPG)', () => {
+  it('charges ATB gauges, pauses in Wait mode, and accelerates with Haste', () => {
     const sys = new CombatSystem('scorch', { rng: () => 0.9 });
-    advancePastIntro(sys);
-    sys.player.x = 600;
-    sys.enemy.x = 685;
+    expect(sys.phase).toBe('atb_charging');
 
-    // 1. High punch whiffs under crouching opponent
-    sys.step(20, { ...emptyCombatInput(), highPunch: true }, { ...emptyCombatInput(), down: true });
-    advanceMs(sys, 220, emptyCombatInput(), { ...emptyCombatInput(), down: true });
-    expect(sys.enemy.hp).toBe(sys.enemy.maxHp);
-    expect(sys.consumeEvents().some((e) => e.type === 'whiff_high')).toBe(true);
+    const initAtb = sys.heroes[0].atb;
+    sys.step(100);
+    expect(sys.heroes[0].atb).toBeGreaterThan(initAtb);
 
-    // Let player finish recovery
-    advanceMs(sys, 300);
+    // Advance until first hero is ready -> Wait mode pauses ATB!
+    chargeUntilHeroReady(sys);
+    expect(sys.phase).toBe('awaiting_command');
+    const pausedEnemyAtb = sys.enemies[0].atb;
+    sys.step(500);
+    expect(sys.enemies[0].atb).toBe(pausedEnemyAtb);
 
-    // 2. Sweep (low) breaks standing block!
-    const hpBeforeSweep = sys.enemy.hp;
-    sys.step(
-      20,
-      { ...emptyCombatInput(), down: true, lowKick: true },
-      { ...emptyCombatInput(), block: true },
-    );
-    advanceMs(sys, 240, emptyCombatInput(), { ...emptyCombatInput(), block: true });
-    expect(sys.enemy.hp).toBeLessThan(hpBeforeSweep);
-    expect(sys.enemy.state).toBe('knockdown');
-
-    // Reset enemy standing
-    sys.enemy.state = 'idle';
-    sys.enemy.stateTimerMs = 0;
-    sys.enemy.y = ARENA_FLOOR_Y;
-    advanceMs(sys, 400);
-
-    // 3. Sweep is cleanly blocked by crouch block (only chip damage)
-    const hpBeforeCrouchBlock = sys.enemy.hp;
-    sys.step(
-      20,
-      { ...emptyCombatInput(), down: true, lowKick: true },
-      { ...emptyCombatInput(), block: true, down: true },
-    );
-    advanceMs(sys, 260, emptyCombatInput(), { ...emptyCombatInput(), block: true, down: true });
-    expect(hpBeforeCrouchBlock - sys.enemy.hp).toBeLessThanOrEqual(2);
-    expect(sys.consumeEvents().some((e) => e.type === 'block')).toBe(true);
-
-    // 4. Jump kick (overhead) breaks crouch block!
-    advanceMs(sys, 350);
-    sys.player.x = 610;
-    sys.enemy.x = 685;
-    sys.enemy.state = 'crouch_block';
-    sys.player.y = ARENA_FLOOR_Y - 70;
-    sys.player.vy = 10;
-    const hpBeforeOverhead = sys.enemy.hp;
-    sys.step(
-      20,
-      { ...emptyCombatInput(), highKick: true },
-      { ...emptyCombatInput(), block: true, down: true },
-    );
-    advanceMs(sys, 260, emptyCombatInput(), { ...emptyCombatInput(), block: true, down: true });
-    expect(sys.enemy.hp).toBeLessThan(hpBeforeOverhead);
+    // Haste makes ATB charge noticeably faster
+    const a = new CombatSystem('scorch', { rng: () => 0.9 });
+    const b = new CombatSystem('scorch', { rng: () => 0.9 });
+    a.heroes[0].atb = 0;
+    b.heroes[0].atb = 0;
+    b.heroes[0].statuses.haste = 3;
+    a.step(100);
+    b.step(100);
+    expect(b.heroes[0].atb).toBeGreaterThan(a.heroes[0].atb);
   });
 
-  it('launches with uppercut and chains dial-a-combos', () => {
-    const sys = new CombatSystem('scorch', { rng: () => 0.1 });
-    advancePastIntro(sys);
-    sys.player.x = 600;
-    sys.enemy.x = 680;
+  it('exploits elemental weaknesses (1.6x + ATB delay), resistances (0.5x), and Libra Scan', () => {
+    const sys = new CombatSystem('scorch', { rng: () => 0.9 }); // weak: cryo, resists: fire
+    const boss = sys.enemies[0];
+    boss.atb = 60;
 
-    // Jab -> Low Punch dial-a-combo chain (advance past hitstop into cancel window)
-    sys.step(20, { ...emptyCombatInput(), highPunch: true }, emptyCombatInput());
-    advanceMs(sys, 180);
-    expect(sys.player.comboCount).toBe(1);
+    // Elena casts Thermal Torch (resisted fire) vs Cryo Coolant (weak cryo)
+    chargeUntilHeroReady(sys, 'elena');
+    const hpBeforeFire = boss.hp;
+    expect(sys.executeSkill('thermal_torch', boss.uid)).toBe(true);
+    const fireDmg = hpBeforeFire - boss.hp;
 
-    sys.step(20, { ...emptyCombatInput(), lowPunch: true }, emptyCombatInput());
-    advanceMs(sys, 220);
-    expect(sys.player.comboCount).toBeGreaterThanOrEqual(2);
+    chargeUntilHeroReady(sys, 'elena');
+    const atbBeforeCryo = boss.atb;
+    const hpBeforeCryo = boss.hp;
+    expect(sys.executeSkill('cryo_coolant', boss.uid)).toBe(true);
+    const cryoDmg = hpBeforeCryo - boss.hp;
+    expect(cryoDmg).toBeGreaterThan(fireDmg * 2);
+    expect(sys.weaknessesHit).toBe(1);
+    expect(boss.atb).toBeLessThanOrEqual(atbBeforeCryo + 10);
 
-    // Reset and verify uppercut vertical launch & toasty event
-    sys.enemy.state = 'idle';
-    sys.enemy.stateTimerMs = 0;
-    sys.player.state = 'idle';
-    sys.player.activeMove = null;
-    sys.consumeEvents();
-    sys.step(20, { ...emptyCombatInput(), down: true, highPunch: true }, emptyCombatInput());
-    advanceMs(sys, 220);
-    expect(sys.enemy.vy).toBeLessThan(0);
-    expect(sys.enemy.state).toBe('knockdown');
-    expect(sys.consumeEvents().some((e) => e.type === 'toasty')).toBe(true);
+    // Marcus uses Libra Scan -> reveals weaknesses & boosts follow-up damage
+    chargeUntilHeroReady(sys, 'marcus');
+    expect(sys.executeSkill('libra_scan', boss.uid)).toBe(true);
+    expect(boss.scanned).toBe(true);
   });
 
-  it('executes grapple pull and cryo freeze special moves', () => {
-    // 1. Alex Grapple Chain (special_pull) pulls opponent directly in front
-    const pullSys = new CombatSystem('scorch', { rng: () => 0.5 });
-    advancePastIntro(pullSys);
-    pullSys.player.x = 260;
-    pullSys.enemy.x = 620;
-    pullSys.step(20, { ...emptyCombatInput(), special: true }, emptyCombatInput());
-    advanceMs(pullSys, 750);
-    expect(pullSys.enemy.x - pullSys.player.x).toBeLessThan(120);
-    expect(pullSys.consumeEvents().some((e) => e.type === 'hit' && e.isPull)).toBe(true);
+  it('supports squad buffs, AoE attacks, Armor Break, healing, and Blind', () => {
+    const sys = new CombatSystem('frostbite', { rng: () => 0.9 });
+    const [boss, drone] = sys.enemies;
 
-    // 2. Frostbite Cryo Blast (special_freeze) freezes Alex solid
-    const freezeSys = new CombatSystem('frostbite', { rng: () => 0.5 });
-    advancePastIntro(freezeSys);
-    freezeSys.player.x = 300;
-    freezeSys.enemy.x = 600;
-    freezeSys.step(20, emptyCombatInput(), { ...emptyCombatInput(), special: true });
-    advanceMs(freezeSys, 800);
-    expect(freezeSys.player.frozenTimerMs).toBeGreaterThan(0);
-    expect(freezeSys.player.state).toBe('frozen');
+    // Alex: Heavy Breaker inflicts Armor Break
+    chargeUntilHeroReady(sys, 'alex');
+    expect(sys.executeSkill('heavy_breaker', boss.uid)).toBe(true);
+    expect(boss.statuses.armor_break).toBeGreaterThan(0);
+
+    // Alex: Seismic Slam hits all enemies
+    const bossHp = boss.hp;
+    const droneHp = drone.hp;
+    chargeUntilHeroReady(sys, 'alex');
+    expect(sys.executeSkill('seismic_slam')).toBe(true);
+    expect(boss.hp).toBeLessThan(bossHp);
+    expect(drone.hp).toBeLessThan(droneHp);
+
+    // Elena: Med-Spray heals all wounded allies
+    sys.heroes[0].hp = 40;
+    sys.heroes[1].hp = 40;
+    chargeUntilHeroReady(sys, 'elena');
+    expect(sys.executeSkill('med_spray')).toBe(true);
+    expect(sys.heroes[0].hp).toBe(76);
+    expect(sys.heroes[1].hp).toBe(76);
+
+    // Marcus: Rally Squad grants Haste + ATK+
+    chargeUntilHeroReady(sys, 'marcus');
+    expect(sys.executeSkill('rally_squad')).toBe(true);
+    expect(sys.heroes[0].statuses.haste).toBeGreaterThan(0);
+    expect(sys.heroes[0].statuses.atk_up).toBeGreaterThan(0);
   });
 
-  it('fires X-Ray Super Move at 100% meter for heavy damage', () => {
-    const sys = new CombatSystem('ironjaw', { rng: () => 0.5 });
-    advancePastIntro(sys);
-    sys.player.x = 600;
-    sys.enemy.x = 700;
-    sys.player.meter = MAX_METER;
-    const beforeHp = sys.enemy.hp;
-
-    sys.step(20, { ...emptyCombatInput(), xray: true }, emptyCombatInput());
-    advanceMs(sys, 420);
-    expect(sys.player.meter).toBeLessThan(MAX_METER);
-    expect(beforeHp - sys.enemy.hp).toBeGreaterThanOrEqual(22);
-    expect(sys.consumeEvents().some((e) => e.type === 'xray')).toBe(true);
-  });
-
-  it('triggers FINISH HIM, Fatality, and Flawless Victory across best-of-3 rounds', () => {
+  it('handles Defend stance damage reduction, SP gain, and Frozen turn skip', () => {
     const sys = new CombatSystem('scorch', { rng: () => 0.9 });
-    advancePastIntro(sys);
+    chargeUntilHeroReady(sys, 'alex');
+    sys.heroes[0].sp = 10;
+    expect(sys.executeDefend()).toBe(true);
+    expect(sys.heroes[0].statuses.defending).toBeGreaterThan(0);
+    expect(sys.heroes[0].sp).toBe(15);
 
-    // Win Round 1 with full HP (flawless!)
-    sys.player.x = 600;
-    sys.enemy.x = 670;
-    sys.enemy.hp = 5;
-    sys.step(20, { ...emptyCombatInput(), highPunch: true }, emptyCombatInput());
-    advanceMs(sys, 250);
-    expect(sys.player.roundsWon).toBe(1);
-    expect(sys.flawlessVictory).toBe(true);
-
-    // Advance into Round 2 fighting
-    advanceMs(sys, 4200);
-    expect(sys.roundNumber).toBe(2);
-    expect(sys.phase).toBe('fighting');
-
-    // Win Round 2 -> enters FINISH HIM!
-    sys.player.x = 600;
-    sys.enemy.x = 670;
-    sys.enemy.hp = 5;
-    sys.step(20, { ...emptyCombatInput(), highPunch: true }, emptyCombatInput());
-    advanceMs(sys, 250);
-    expect(sys.phase).toBe('finish_him');
-    expect(sys.enemy.state).toBe('dizzy');
-
-    // Execute FATALITY!
-    sys.step(20, { ...emptyCombatInput(), special: true }, emptyCombatInput());
-    expect(sys.phase).toBe('fatality_anim');
-    expect(sys.performedFatality).toBe(true);
-
-    advanceMs(sys, 2600);
-    expect(sys.phase).toBe('match_over');
-    const result = sys.buildResult(false);
-    expect(result.won).toBe(true);
-    expect(result.flawlessVictory).toBe(true);
-    expect(result.performedFatality).toBe(true);
-    expect(result.injuriesSustained).toHaveLength(0);
-    expect(result.rewardCredits).toBe(35 + 15 + 20);
+    // Frozen enemy skips its turn cleanly
+    const boss = sys.enemies[0];
+    boss.statuses.frozen = 1;
+    boss.atb = MAX_ATB;
+    sys.heroes.forEach((h) => { h.atb = 0; });
+    sys.phase = 'atb_charging';
+    sys.step(10);
+    expect(boss.atb).toBe(0);
+    expect(boss.statuses.frozen).toBeUndefined();
   });
 
-  it('integrates combat victory and knockout extraction with GameState', () => {
-    GameState.resetNewGame(false, () => 0.4);
-    const startCredits = GameState.credits;
-    GameState.inCombat = true;
+  it('executes Limit Break at 100% gauge and wins encounter', () => {
+    const sys = new CombatSystem('scorch', { rng: () => 0.9 });
+    chargeUntilHeroReady(sys, 'alex');
+    sys.heroes[0].limit = MAX_LIMIT;
+    const boss = sys.enemies[0];
+    const hpBefore = boss.hp;
+    expect(sys.executeSkill('limit_overdrive', boss.uid)).toBe(true);
+    expect(sys.heroes[0].limit).toBe(0);
+    expect(sys.limitBreaksUsed).toBe(1);
+    expect(hpBefore - boss.hp).toBeGreaterThanOrEqual(45);
 
-    // Victory awards credits, loot, and records defeated enemy
-    const winRes = GameState.applyCombatResult({
-      mode: 'rpg',
-      enemyId: 'scorch',
-      won: true,
-      fled: false,
-      playerRounds: 2,
-      enemyRounds: 0,
-      flawlessVictory: false,
-      performedFatality: true,
-      performedMercy: false,
-      maxCombo: 4,
-      playerHpRatio: 0.72,
-      injuriesSustained: ['bruise'],
-      rewardCredits: 50,
-      rewardLoot: [{ itemId: 'scrap_metal', quantity: 2 }],
+    // Knock out remaining enemies to trigger victory
+    sys.enemies.forEach((e) => { e.hp = 1; });
+    chargeUntilHeroReady(sys, 'alex');
+    expect(sys.executeSkill('seismic_slam')).toBe(true);
+    expect(sys.phase).toBe('victory');
+    expect(sys.buildResult().won).toBe(true);
+  });
+
+  it('uses inventory items in battle and deducts them in GameState.applyCombatResult', () => {
+    GameState.resetNewGame(false);
+    const rationsBefore = GameState.inventory.getCount('ration_bar');
+    expect(rationsBefore).toBeGreaterThan(0);
+
+    const sys = new CombatSystem('scorch', {
+      inventorySlots: GameState.inventory.getSlots(),
+      rng: () => 0.9,
     });
-    expect(winRes.emergencyExtract).toBe(false);
-    expect(GameState.inCombat).toBe(false);
-    expect(GameState.credits).toBe(startCredits + 50);
+    sys.heroes[0].sp = 2;
+    chargeUntilHeroReady(sys, 'alex');
+    expect(sys.executeItem('ration_bar', sys.heroes[0].uid)).toBe(true);
+    expect(sys.heroes[0].sp).toBe(24);
+
+    sys.enemies.forEach((e) => { e.hp = 1; });
+    chargeUntilHeroReady(sys, 'alex');
+    sys.executeSkill('seismic_slam');
+    const result = sys.buildResult();
+    expect(result.consumedItems).toEqual([{ itemId: 'ration_bar', quantity: 1 }]);
+
+    GameState.applyCombatResult(result);
+    expect(GameState.inventory.getCount('ration_bar')).toBe(rationsBefore - 1);
     expect(GameState.defeatedEnemyIds.has('scorch')).toBe(true);
-    expect(GameState.injuries.some((i) => i.type === 'bruise')).toBe(true);
-
-    // Defeat triggers emergency extraction to Base Camp at 30 HP
-    GameState.currentZone = 'rusted_foundry';
-    const lossRes = GameState.applyCombatResult({
-      mode: 'rpg',
-      enemyId: 'volt',
-      won: false,
-      fled: false,
-      playerRounds: 0,
-      enemyRounds: 2,
-      flawlessVictory: false,
-      performedFatality: false,
-      performedMercy: false,
-      maxCombo: 1,
-      playerHpRatio: 0,
-      injuriesSustained: [],
-      rewardCredits: 0,
-      rewardLoot: [],
-    });
-    expect(lossRes.emergencyExtract).toBe(true);
-    expect(GameState.hp).toBe(30);
-    expect(GameState.currentZone).toBe('base_camp');
   });
 });

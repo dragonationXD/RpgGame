@@ -391,7 +391,7 @@ export interface ToastPayload {
   durationMs?: number;
 }
 
-// --- Mortal Kombat-Inspired Fighting System Types ---
+// --- Final Fantasy-Inspired ATB Strategic Combat Types ---
 
 export type FighterId = 'alex' | 'scorch' | 'frostbite' | 'volt' | 'ironjaw' | 'shade';
 
@@ -399,49 +399,40 @@ export type EnemyFighterId = Exclude<FighterId, 'alex'>;
 
 export type CombatMode = 'rpg' | 'arena';
 
-export type CombatHitLevel = 'high' | 'mid' | 'low' | 'overhead';
+export type CombatElement = 'physical' | 'fire' | 'cryo' | 'shock' | 'heal' | 'support';
 
-export type CombatMoveId =
-  | 'high_punch'
-  | 'low_punch'
-  | 'uppercut'
-  | 'high_kick'
-  | 'low_kick'
-  | 'sweep'
-  | 'jump_kick'
-  | 'special_proj'
-  | 'special_pull'
-  | 'special_dash'
-  | 'special_freeze'
-  | 'special_bolt'
-  | 'special_shadow'
-  | 'xray'
-  | 'fatality';
+export type CombatStatusId =
+  | 'defending'
+  | 'haste'
+  | 'atk_up'
+  | 'armor_break'
+  | 'blind'
+  | 'burn'
+  | 'frozen';
 
-export type CombatActionState =
-  | 'idle'
-  | 'walk'
-  | 'crouch'
-  | 'jump'
-  | 'block'
-  | 'crouch_block'
-  | 'attack'
-  | 'hitstun'
-  | 'blockstun'
-  | 'frozen'
-  | 'knockdown'
-  | 'dizzy'
-  | 'victory'
-  | 'defeated'
-  | 'fatality';
+export type CombatTargetScope =
+  | 'single_enemy'
+  | 'all_enemies'
+  | 'single_ally'
+  | 'all_allies'
+  | 'self';
+
+export type CombatHeroId = 'alex' | 'elena' | 'marcus';
+
+export type CombatEnemyUnitId =
+  | EnemyFighterId
+  | 'ember_scout'
+  | 'frost_drone'
+  | 'arc_turret'
+  | 'scrap_bruiser'
+  | 'signal_phantom';
 
 export type CombatPhase =
-  | 'intro'
-  | 'fighting'
-  | 'round_over'
-  | 'finish_him'
-  | 'fatality_anim'
-  | 'match_over';
+  | 'atb_charging'
+  | 'awaiting_command'
+  | 'victory'
+  | 'defeat'
+  | 'fled';
 
 export interface CombatFighterColors {
   primary: string;
@@ -452,17 +443,60 @@ export interface CombatFighterColors {
   energy: string;
 }
 
+export interface CombatSkillDef {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  spCost: number;
+  element: CombatElement;
+  targetScope: CombatTargetScope;
+  power: number;
+  isLimitBreak?: boolean;
+  scanTarget?: boolean;
+  healAmount?: number;
+  critBonus?: number;
+  ignoreDef?: boolean;
+  inflictStatus?: { id: CombatStatusId; turns: number; chance?: number };
+  grantStatus?: { id: CombatStatusId; turns: number };
+  atbDelay?: number;
+}
+
+export interface CombatHeroDef {
+  id: CombatHeroId;
+  nameKey: string;
+  titleKey: string;
+  maxHp: number;
+  maxSp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  skills: CombatSkillDef[];
+  limitBreak: CombatSkillDef;
+  colors: CombatFighterColors;
+}
+
+export interface CombatEnemyArchetype {
+  id: CombatEnemyUnitId;
+  nameKey: string;
+  titleKey: string;
+  quoteKey?: string;
+  maxHp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  weakTo: CombatElement[];
+  resists: CombatElement[];
+  skills: CombatSkillDef[];
+  colors: CombatFighterColors;
+  spriteKey: string;
+  isBoss?: boolean;
+}
+
 export interface CombatFighterDef {
   id: FighterId;
   nameKey: string;
   titleKey: string;
-  quoteKey: string;
-  maxHp: number;
-  speed: number;
-  powerMultiplier: number;
-  difficulty: 1 | 2 | 3 | 4 | 5;
-  specialMove: CombatMoveId;
-  signatureMove: CombatMoveId;
   colors: CombatFighterColors;
   spriteKey: string;
 }
@@ -489,14 +523,12 @@ export interface CombatResult {
   enemyId: EnemyFighterId;
   won: boolean;
   fled: boolean;
-  playerRounds: number;
-  enemyRounds: number;
-  flawlessVictory: boolean;
-  performedFatality: boolean;
-  performedMercy: boolean;
-  maxCombo: number;
+  turnsTaken: number;
+  weaknessesHit: number;
+  limitBreaksUsed: number;
   playerHpRatio: number;
   injuriesSustained: InjuryType[];
   rewardCredits: number;
   rewardLoot: Array<{ itemId: string; quantity: number }>;
+  consumedItems: Array<{ itemId: string; quantity: number }>;
 }
