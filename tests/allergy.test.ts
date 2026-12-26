@@ -24,7 +24,10 @@ describe('AllergySystem & whole-body allergic reactions', () => {
     const sys = new AllergySystem(() => 0.2);
     const profile = sys.getProfile();
 
-    expect(profile.patientName).toBe('Alex Mercer');
+    expect(profile.patientName).toBe('Exek');
+    expect(profile.firstName).toBe('Exek');
+    expect(profile.lastName).toBe('???');
+    expect(profile.age).toBe(15);
     expect(profile.bloodType.length).toBeGreaterThan(0);
     expect(profile.allergies).toHaveLength(DEFAULT_ALLERGY_COUNT);
     expect(DEFAULT_ALLERGY_COUNT).toBe(4);
@@ -39,7 +42,7 @@ describe('AllergySystem & whole-body allergic reactions', () => {
   it('triggers exposure only for active player allergies (environmental, food, contact, insect)', () => {
     const sys = new AllergySystem();
     sys.setProfile({
-      patientName: 'Alex Mercer',
+      patientName: 'Exek',
       bloodType: 'O+',
       allergies: [
         'pine_pollen',
@@ -77,7 +80,7 @@ describe('AllergySystem & whole-body allergic reactions', () => {
   it('applies whole-body AND facial injuries plus HP/stamina loss on allergic reaction', () => {
     GameState.resetNewGame(false, () => 0.1);
     GameState.allergy.setProfile({
-      patientName: 'Alex Mercer',
+      patientName: 'Exek',
       bloodType: 'A+',
       allergies: ['pine_pollen', 'wasp_venom'],
     });

@@ -52,7 +52,10 @@ export class AllergySystem {
     );
 
     this.profile = {
-      patientName: 'Alex Mercer',
+      patientName: 'Exek',
+      firstName: 'Exek',
+      lastName: '???',
+      age: 15,
       bloodType: BLOOD_TYPES[bloodIdx],
       allergies: selected,
     };
@@ -60,9 +63,15 @@ export class AllergySystem {
     return this.getProfile();
   }
 
-  setProfile(profile: PlayerMedicalSheet): void {
+  setProfile(
+    profile: Pick<PlayerMedicalSheet, 'patientName' | 'bloodType' | 'allergies'> &
+      Partial<Pick<PlayerMedicalSheet, 'firstName' | 'lastName' | 'age'>>,
+  ): void {
     this.profile = {
       patientName: profile.patientName,
+      firstName: profile.firstName ?? profile.patientName,
+      lastName: profile.lastName ?? '???',
+      age: profile.age ?? 15,
       bloodType: profile.bloodType,
       allergies: [...profile.allergies],
     };
@@ -71,6 +80,9 @@ export class AllergySystem {
   getProfile(): PlayerMedicalSheet {
     return {
       patientName: this.profile.patientName,
+      firstName: this.profile.firstName,
+      lastName: this.profile.lastName,
+      age: this.profile.age,
       bloodType: this.profile.bloodType,
       allergies: [...this.profile.allergies],
     };

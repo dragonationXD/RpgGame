@@ -82,6 +82,9 @@ export interface AllergenPatchDef {
 
 export interface PlayerMedicalSheet {
   patientName: string;
+  firstName: string;
+  lastName: string;
+  age: number;
   bloodType: string;
   allergies: AllergenId[];
 }

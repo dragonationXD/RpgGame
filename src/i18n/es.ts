@@ -15,7 +15,7 @@ export const es: Record<keyof typeof en, string> = {
   'game.controls.pickup': 'Recoger / Trabajo',
   'game.controls.interact': 'Interactuar',
   'game.controls.party': 'Equipo / Casos',
-  'game.controls.sheet': 'Ficha Médica',
+  'game.controls.sheet': 'Menú Jugador',
   'game.controls.lang': 'Idioma',
   'game.controls.close': 'Cerrar',
 
@@ -36,7 +36,7 @@ export const es: Record<keyof typeof en, string> = {
   'ui.casesResolved': 'Casos {done}/{total}',
   'ui.partyBtn': 'Equipo (P)',
   'ui.inventoryBtn': 'Mochila (E)',
-  'ui.medicalSheetBtn': 'Ficha (M)',
+  'ui.medicalSheetBtn': 'Menú / Ficha (M)',
   'hud.blurredVision': 'Visión Borrosa',
   'hud.totalBlindness': 'Ceguera Total',
   'hud.permanentLosses': 'Pérdidas Permanentes',
@@ -95,7 +95,7 @@ export const es: Record<keyof typeof en, string> = {
   'toast.allergicReaction': '¡REACCIÓN ALÉRGICA EN TODO EL CUERPO ({allergen})! -{damage} HP, -{stamina} EN ({body} + {face}).',
   'toast.allergicItemReaction': '¡ALERGIA ACTIVADA: {item} contiene {allergen}! -{damage} HP ({body} + {face}).',
   'toast.sugarCavity': '¡Demasiados dulces! Desarrollaste una caries dental.',
-  'toast.surgeryDeath': 'Alex no sobrevivió al error quirúrgico. Iniciando una nueva expedición.',
+  'toast.surgeryDeath': 'Exek no sobrevivió al error quirúrgico. Iniciando una nueva expedición.',
 
   // Tools
   'tool.tier1': 'Palanca Simple',
@@ -148,9 +148,11 @@ export const es: Record<keyof typeof en, string> = {
   'bodyZone.left_jaw': 'Mandíbula Izq.',
   'bodyZone.right_jaw': 'Mandíbula Der.',
 
-  // Allergy Medical Sheet
-  'sheet.title': 'Ficha Médica y de Alergias',
-  'sheet.subtitle': 'Registro clínico obligatorio previo a la expedición',
+  // Allergy Medical Sheet & Player Menu
+  'sheet.title': 'Menú del Jugador y Ficha Médica',
+  'sheet.subtitle': 'Afiche de Alergias • Perfil de Identidad • Estado Corporal',
+  'sheet.posterHeader': 'AFICHE DE ALERGIAS',
+  'sheet.posterSub': 'AVISO CLÍNICO — EVITAR CONTACTO',
   'sheet.introNotice':
     '¡Revisa cuidadosamente tus alergias! Tocar o usar alérgenos en el campo te provocará una reacción alérgica aguda.',
   'sheet.patient': 'Paciente',
@@ -166,6 +168,46 @@ export const es: Record<keyof typeof en, string> = {
   'sheet.blindnessNote': 'Perder ambos ojos te deja completamente ciego en el campo.',
   'sheet.sugarNote': 'Comer demasiados dulces (azúcar) provoca caries dentales.',
   'sheet.confirmBtn': 'Entendido — Entrar al Valle',
+
+  // Player Profile (Exek)
+  'profile.firstName': 'Nombre',
+  'profile.lastName': 'Apellido',
+  'profile.age': 'Edad',
+  'profile.yearsUnit': 'años',
+  'profile.whoIsTitle': '¿Quién es Exek?',
+  'profile.bio1':
+    'Un joven prodigio de rescate de 15 años cuyo apellido y pasado siguen siendo un misterio (???). A pesar de su edad, Exek lidera el trabajo físico pesado del equipo: despejando escombros, cargando chatarra y adentrándose en las zonas más peligrosas del valle.',
+  'profile.bio2':
+    'Guiado por un instinto agudo y una determinación inquebrantable, Exek arriesga heridas, alergias severas y rivales del valle para encontrar a las 5 personas desaparecidas — vivas o fallecidas.',
+  'profile.fieldInfoHeader': 'Asignación de Expedición',
+  'profile.roleLabel': 'Rol',
+  'profile.zoneLabel': 'Zona Actual',
+  'profile.toolLabel': 'Herramienta',
+  'profile.casesLabel': 'Desaparecidos',
+  'profile.clinicalNotesHeader': 'Notas Médicas de Campo',
+
+  // Player Status Panel
+  'status.header': 'Estado del Jugador',
+  'status.bodyTitle': 'Estado de Cuerpo Completo',
+  'status.statsTitle': 'Signos Vitales y Estadísticas',
+  'status.injuriesTitle': 'Lesiones Activas',
+  'status.gearTitle': 'Equipo Equipado',
+  'status.legendIntact': 'Intacto',
+  'status.legendInjured': 'Herido',
+  'status.legendMetal': 'Metal',
+  'status.legendLost': 'Perdido',
+  'status.atk': 'ATQ',
+  'status.def': 'DEF',
+  'status.spd': 'VEL',
+  'status.sp': 'PE',
+  'status.moveSpeed': 'Velocidad',
+  'status.laborCost': 'Costo Trabajo',
+  'status.injuryRisk': 'Riesgo Herida',
+  'status.sugar': 'Nivel Azúcar',
+  'status.vision': 'Visión',
+  'status.visionNormal': 'Normal',
+  'status.visionPartial': 'Un Ojo Perdido',
+  'status.creditsLabel': 'Créditos',
 
   'allergen.cat.environmental': 'Ambiental',
   'allergen.cat.food': 'Alimentaria',
@@ -302,7 +344,7 @@ export const es: Record<keyof typeof en, string> = {
 
   // NPC Dialogues
   'npc.doctor.greeting':
-    'Quédate quieto, Alex. Déjame revisar esas heridas. Sube a la camilla y tú guiarás el tratamiento desde mi perspectiva.',
+    'Quédate quieto, Exek. Déjame revisar esas heridas. Sube a la camilla y tú guiarás el tratamiento desde mi perspectiva.',
   'npc.doctor.statusInjured': 'Lesiones activas detectadas: {count}. Salud: {hp}/{maxHp}.',
   'npc.doctor.statusHealthy': 'Te ves estable ({hp}/{maxHp} HP). Igual podemos hacer un chequeo preventivo.',
   'npc.doctor.startBtn': 'Entrar a Clínica (Minijuego Doctora)',
@@ -415,7 +457,7 @@ export const es: Record<keyof typeof en, string> = {
 
   // Doctor Minigame Scene
   'doctor.scene.title': 'CLÍNICA DE CAMPO — PERSPECTIVA DE LA DOCTORA',
-  'doctor.scene.patient': 'PACIENTE: ALEX MERCER',
+  'doctor.scene.patient': 'PACIENTE: EXEK',
   'doctor.scene.stability': 'ESTABILIDAD',
   'doctor.scene.abort': 'Salir',
   'doctor.scene.clipboard': 'DIAGNÓSTICO',
@@ -464,7 +506,7 @@ export const es: Record<keyof typeof en, string> = {
   'doctor.result.failedTitle': 'ESTABILIZACIÓN DE EMERGENCIA',
   'doctor.result.diedTitle': 'PACIENTE FALLECIDO',
   'doctor.result.diedSubtitle': 'Error Quirúrgico Fatal — Línea Plana',
-  'doctor.result.diedDetail': 'Usaste {wrong} cuando se requería {expected}.\nAlex Mercer no sobrevivió al procedimiento.',
+  'doctor.result.diedDetail': 'Usaste {wrong} cuando se requería {expected}.\nExek no sobrevivió al procedimiento.',
   'doctor.result.permanentLosses': 'Pérdidas Permanentes: {list}',
   'doctor.result.noLosses': 'Sin pérdidas permanentes.',
   'doctor.result.restartBtn': 'Iniciar Nueva Expedición',
@@ -478,7 +520,7 @@ export const es: Record<keyof typeof en, string> = {
   'game.kombatArena': 'Arena de Kombat',
   'prompt.challengeEnemy': 'Desafiar a {name}',
 
-  'fighter.alex.name': 'Alex Mercer',
+  'fighter.alex.name': 'Exek',
   'fighter.alex.title': 'Especialista Físico',
   'fighter.alex.quote': '"Quítate del camino — tengo un equipo que traer a casa."',
 
@@ -589,7 +631,7 @@ export const es: Record<keyof typeof en, string> = {
     '¡Elena instaló ambas Piernas Metálicas (-{price} créditos)! ¡Movilidad restaurada!',
 
   // Final Fantasy-Inspired ATB Strategic Combat
-  'hero.alex.name': 'Alex Mercer',
+  'hero.alex.name': 'Exek',
   'hero.alex.title': 'Vanguardia',
   'hero.elena.name': 'Elena Vance',
   'hero.elena.title': 'Maga Técnica',

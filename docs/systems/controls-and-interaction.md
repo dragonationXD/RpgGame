@@ -9,7 +9,7 @@
 | `F` | `WorldScene` | Pick up nearby item (`72px`) OR clear nearby obstacle (`78px`) |
 | `I` | `WorldScene` | Interact with nearby NPC (`92px`), missing person (`92px`), or clue (`76px`) |
 | `P` / `Tab` | `UIManager` | Toggle Squad & Missing Persons Dossier modal |
-| `M` | `UIManager` | Toggle Patient Medical & Allergy Sheet modal |
+| `M` | `UIManager` | Toggle 3-column Player Menu (Allergy Poster, Exek Profile, Full-Body Status) modal |
 | `L` | `UIManager` / `TitleScene` / `DoctorMinigameScene` | Toggle English (`en`) / Spanish (`es`) live |
 | `Esc` | `UIManager` | Close active modal |
 | `1`–`7` | `DoctorMinigameScene` | Select Forceps, Antiseptic, Suture, Bandage, Eye Drops, Dental Tool, or Cold Pack |

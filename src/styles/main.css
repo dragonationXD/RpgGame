@@ -741,3 +741,521 @@ body {
   font-weight: 700;
   color: var(--accent-amber);
 }
+
+/* 3-Column Player Menu (Allergy Poster | Profile | Full-Body Status) */
+.player-menu-panel {
+  width: min(1210px, 96vw);
+  max-height: 90vh;
+}
+
+.player-menu-body {
+  padding: 16px 18px;
+}
+
+.player-menu-grid {
+  display: grid;
+  grid-template-columns: 315px minmax(290px, 1fr) 365px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Left Column: Allergy Poster */
+.allergy-poster {
+  position: relative;
+  background: linear-gradient(180deg, #f5ecd8 0%, #e7d8ba 100%);
+  color: #1f242b;
+  border: 2px solid #bfa981;
+  border-radius: 6px;
+  padding: 18px 14px 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 0 28px rgba(140, 108, 60, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.allergy-poster::before,
+.allergy-poster::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff8a8a, #9e1c1c);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.allergy-poster::before {
+  left: 10px;
+}
+
+.allergy-poster::after {
+  right: 10px;
+}
+
+.poster-ribbon {
+  background: linear-gradient(180deg, #b82a2a 0%, #8f1d1d 100%);
+  color: #fff6ea;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid #6b1111;
+  box-shadow: 0 3px 8px rgba(120, 20, 20, 0.35);
+}
+
+.poster-ribbon-title {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.poster-ribbon-sub {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: #ffd9c7;
+  margin-top: 2px;
+}
+
+.poster-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border-bottom: 1.5px dashed rgba(80, 62, 36, 0.38);
+}
+
+.poster-patient-line {
+  font-size: 12px;
+  color: #2c2418;
+}
+
+.poster-label {
+  color: #5e4b30;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.poster-blood-stamp {
+  border: 2px solid #a62626;
+  color: #a62626;
+  font-weight: 900;
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transform: rotate(-4deg);
+  background: rgba(166, 38, 38, 0.07);
+  letter-spacing: 0.04em;
+}
+
+.poster-notice {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #4a3b26;
+  font-style: italic;
+}
+
+.poster-section-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7c1f1f;
+}
+
+.poster-section-rule::before,
+.poster-section-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(124, 31, 31, 0.35);
+}
+
+.poster-allergen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.poster-allergen-item {
+  background: rgba(255, 250, 238, 0.85);
+  border: 1px solid rgba(120, 96, 56, 0.28);
+  border-left-width: 5px;
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.poster-allergen-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.poster-allergen-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1c2228;
+}
+
+.poster-allergen-cat {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(31, 41, 55, 0.1);
+  color: #374151;
+}
+
+.poster-allergen-effect {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9e2222;
+}
+
+.poster-allergen-desc {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #3f3628;
+}
+
+.poster-allergen-avoid {
+  font-size: 10px;
+  color: #5c4628;
+  padding-top: 2px;
+  border-top: 1px dotted rgba(120, 96, 56, 0.28);
+}
+
+.poster-warning-footer {
+  background: rgba(166, 38, 38, 0.12);
+  border: 1px solid rgba(166, 38, 38, 0.45);
+  border-radius: 4px;
+  padding: 7px 9px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #7a1414;
+}
+
+/* Center Column: Character Profile (Exek) */
+.character-profile-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.profile-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(24, 42, 56, 0.92), rgba(14, 24, 34, 0.92));
+  border: 1px solid rgba(87, 214, 190, 0.35);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.profile-avatar-svg {
+  flex-shrink: 0;
+}
+
+.profile-hero-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.profile-display-name {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.profile-sub-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.identity-card {
+  background: rgba(10, 18, 28, 0.85);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.identity-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.identity-row-bottom {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.identity-field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.identity-right {
+  margin-left: auto;
+}
+
+.identity-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.identity-value {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.identity-value.unknown {
+  color: var(--accent-amber);
+  letter-spacing: 0.14em;
+}
+
+.profile-bio-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-teal);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.profile-bio-text {
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: #cddbe9;
+}
+
+.profile-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.profile-kv {
+  background: rgba(12, 18, 28, 0.55);
+  border: 1px solid rgba(148, 179, 209, 0.16);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kv-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.kv-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.profile-notes-card {
+  gap: 4px;
+}
+
+/* Right Column: Player Status & Full Body */
+.player-status-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.status-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 2px;
+}
+
+.full-body-stage {
+  background:
+    linear-gradient(rgba(87, 214, 190, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(87, 214, 190, 0.05) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, #17303c 0%, #0b141d 80%);
+  background-size: 20px 20px, 20px 20px, 100% 100%;
+  border: 1px solid rgba(87, 214, 190, 0.35);
+  border-radius: var(--radius-md);
+  padding: 10px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.full-body-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-teal);
+}
+
+.full-body-svg {
+  width: 170px;
+  height: auto;
+  display: block;
+}
+
+.wound-pulse-ring {
+  animation: woundPulse 1.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes woundPulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.body-legend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.body-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot-intact {
+  background: #34697a;
+  border: 1px solid #57d6be;
+}
+
+.dot-injured {
+  background: #ff5a5a;
+}
+
+.dot-metal {
+  background: #b8c6d4;
+  border: 1px solid #57d6be;
+}
+
+.dot-lost {
+  background: transparent;
+  border: 1.5px dashed #ea6161;
+}
+
+.status-card {
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.stat-bar-fill.sugar-fill {
+  background: linear-gradient(90deg, #b18cf5, #f2709c);
+}
+
+.stats-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.stat-tile {
+  background: rgba(12, 18, 28, 0.72);
+  border: 1px solid rgba(148, 179, 209, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.stat-tile-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+.stat-tile-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent-teal);
+}
+
+.status-metrics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.status-metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(148, 179, 209, 0.1);
+}
+
+.status-metric-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.status-metric-row strong {
+  color: var(--text-main);
+  font-size: 11.5px;
+}
+
+@media (max-width: 1020px) {
+  .player-menu-grid {
+    grid-template-columns: 1fr;
+  }
+}

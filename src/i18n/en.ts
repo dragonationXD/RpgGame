@@ -13,7 +13,7 @@ export const en = {
   'game.controls.pickup': 'Pick Up / Labor',
   'game.controls.interact': 'Interact',
   'game.controls.party': 'Squad / Cases',
-  'game.controls.sheet': 'Medical Sheet',
+  'game.controls.sheet': 'Player Menu',
   'game.controls.lang': 'Language',
   'game.controls.close': 'Close',
 
@@ -34,7 +34,7 @@ export const en = {
   'ui.casesResolved': 'Cases {done}/{total}',
   'ui.partyBtn': 'Squad (P)',
   'ui.inventoryBtn': 'Bag (E)',
-  'ui.medicalSheetBtn': 'Sheet (M)',
+  'ui.medicalSheetBtn': 'Menu / Sheet (M)',
   'hud.blurredVision': 'Blurred Vision',
   'hud.totalBlindness': 'Total Blindness',
   'hud.permanentLosses': 'Permanent Losses',
@@ -93,7 +93,7 @@ export const en = {
   'toast.allergicReaction': 'WHOLE-BODY ALLERGIC REACTION ({allergen})! -{damage} HP, -{stamina} ST ({body} + {face}).',
   'toast.allergicItemReaction': 'ALLERGY TRIGGER: {item} contains {allergen}! -{damage} HP ({body} + {face}).',
   'toast.sugarCavity': 'Too many sweets! You developed a tooth cavity.',
-  'toast.surgeryDeath': 'Alex did not survive the surgical error. Starting a new expedition.',
+  'toast.surgeryDeath': 'Exek did not survive the surgical error. Starting a new expedition.',
 
   // Tools
   'tool.tier1': 'Crowbar',
@@ -146,9 +146,11 @@ export const en = {
   'bodyZone.left_jaw': 'Left Jaw',
   'bodyZone.right_jaw': 'Right Jaw',
 
-  // Allergy Medical Sheet
-  'sheet.title': 'Patient Medical & Allergy Sheet',
-  'sheet.subtitle': 'Mandatory pre-expedition clinical record',
+  // Allergy Medical Sheet & Player Menu
+  'sheet.title': 'Player Menu & Medical Dossier',
+  'sheet.subtitle': 'Allergy Poster • Identity Profile • Full-Body Status',
+  'sheet.posterHeader': 'ALLERGY ALERT POSTER',
+  'sheet.posterSub': 'CLINICAL HAZARD NOTICE — AVOID CONTACT',
   'sheet.introNotice':
     'Review your allergy chart carefully! Touching or using matching allergens in the field will trigger an acute allergic reaction.',
   'sheet.patient': 'Patient',
@@ -164,6 +166,46 @@ export const en = {
   'sheet.blindnessNote': 'Losing both eyes leaves you completely blind in the field.',
   'sheet.sugarNote': 'Eating too many sweets (sugar) causes tooth cavities.',
   'sheet.confirmBtn': 'Understood — Enter Valley',
+
+  // Player Profile (Exek)
+  'profile.firstName': 'Name',
+  'profile.lastName': 'Last Name',
+  'profile.age': 'Age',
+  'profile.yearsUnit': 'yrs',
+  'profile.whoIsTitle': 'Who is Exek?',
+  'profile.bio1':
+    'A 15-year-old field rescue prodigy whose surname and origins remain unknown (???). Despite their young age, Exek leads the squad\'s heavy physical labor — clearing collapsed rubble, hauling salvage, and pushing deep into hazardous valley zones.',
+  'profile.bio2':
+    'Guided by sharp instincts and relentless determination, Exek risks injury, severe allergies, and wasteland rivals to account for all 5 missing people — alive or deceased.',
+  'profile.fieldInfoHeader': 'Expedition Assignment',
+  'profile.roleLabel': 'Role',
+  'profile.zoneLabel': 'Current Zone',
+  'profile.toolLabel': 'Active Tool',
+  'profile.casesLabel': 'Missing Persons',
+  'profile.clinicalNotesHeader': 'Field Medical Notes',
+
+  // Player Status Panel
+  'status.header': 'Player Status',
+  'status.bodyTitle': 'Full-Body Condition',
+  'status.statsTitle': 'Vitals & Statistics',
+  'status.injuriesTitle': 'Active Injuries',
+  'status.gearTitle': 'Equipped Gear',
+  'status.legendIntact': 'Intact',
+  'status.legendInjured': 'Injured',
+  'status.legendMetal': 'Metal',
+  'status.legendLost': 'Lost',
+  'status.atk': 'ATK',
+  'status.def': 'DEF',
+  'status.spd': 'SPD',
+  'status.sp': 'SP',
+  'status.moveSpeed': 'Move Speed',
+  'status.laborCost': 'Labor Stamina',
+  'status.injuryRisk': 'Injury Risk',
+  'status.sugar': 'Sugar Risk',
+  'status.vision': 'Vision',
+  'status.visionNormal': 'Clear',
+  'status.visionPartial': 'One Eye Lost',
+  'status.creditsLabel': 'Credits',
 
   'allergen.cat.environmental': 'Environmental',
   'allergen.cat.food': 'Food & Drink',
@@ -300,7 +342,7 @@ export const en = {
 
   // NPC Dialogues
   'npc.doctor.greeting':
-    'Hold still, Alex. Let me check those injuries. Step onto the table and I will guide the treatment from my perspective.',
+    'Hold still, Exek. Let me check those injuries. Step onto the table and I will guide the treatment from my perspective.',
   'npc.doctor.statusInjured': 'Active injuries detected: {count}. Health: {hp}/{maxHp}.',
   'npc.doctor.statusHealthy': 'You look stable ({hp}/{maxHp} HP). We can still run a preventive field checkup.',
   'npc.doctor.startBtn': 'Enter Clinic (Doctor POV Minigame)',
@@ -413,7 +455,7 @@ export const en = {
 
   // Doctor Minigame Scene
   'doctor.scene.title': 'FIELD CLINIC — DOCTOR PERSPECTIVE',
-  'doctor.scene.patient': 'PATIENT: ALEX MERCER',
+  'doctor.scene.patient': 'PATIENT: EXEK',
   'doctor.scene.stability': 'STABILITY',
   'doctor.scene.abort': 'Abort',
   'doctor.scene.clipboard': 'DIAGNOSIS',
@@ -462,7 +504,7 @@ export const en = {
   'doctor.result.failedTitle': 'EMERGENCY STABILIZATION',
   'doctor.result.diedTitle': 'PATIENT DECEASED',
   'doctor.result.diedSubtitle': 'Fatal Surgical Error — Flatline',
-  'doctor.result.diedDetail': 'You used {wrong} when {expected} was required.\nAlex Mercer did not survive the procedure.',
+  'doctor.result.diedDetail': 'You used {wrong} when {expected} was required.\nExek did not survive the procedure.',
   'doctor.result.permanentLosses': 'Permanent Losses: {list}',
   'doctor.result.noLosses': 'No permanent losses.',
   'doctor.result.restartBtn': 'Start New Expedition',
@@ -476,7 +518,7 @@ export const en = {
   'game.kombatArena': 'Kombat Arena',
   'prompt.challengeEnemy': 'Challenge {name}',
 
-  'fighter.alex.name': 'Alex Mercer',
+  'fighter.alex.name': 'Exek',
   'fighter.alex.title': 'Labor Specialist',
   'fighter.alex.quote': '"Get out of my way — I have a squad to bring home."',
 
@@ -587,7 +629,7 @@ export const en = {
     'Elena installed both Metal Legs (-{price} credits)! Full mobility restored!',
 
   // Final Fantasy-Inspired ATB Strategic Combat
-  'hero.alex.name': 'Alex Mercer',
+  'hero.alex.name': 'Exek',
   'hero.alex.title': 'Vanguard',
   'hero.elena.name': 'Elena Vance',
   'hero.elena.title': 'Tech Mage',

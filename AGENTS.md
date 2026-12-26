@@ -98,7 +98,7 @@ f:\RPG_Game
 │       ├── UIManager.ts          # Modal router & global hotkeys (E, P, M, L, Esc)
 │       ├── HudView.ts            # Vitals, injuries, minimap, action strip
 │       ├── InventoryModal.ts     # Inventory UI (E)
-│       ├── MedicalSheetModal.ts  # Patient Medical & Allergy Sheet UI (M)
+│       ├── MedicalSheetModal.ts  # 3-column Player Menu: Allergy Poster | Exek Profile | Full-Body Status (M)
 │       ├── PartyDossierModal.ts  # 5-member squad & cases UI (P)
 │       ├── DialogueModal.ts      # NPCs, shops, mechanic, person resolution
 │       └── ToastManager.ts       # Non-blocking notification toasts
@@ -117,11 +117,11 @@ f:\RPG_Game
 - `I`: Interact with nearby NPC, missing person, or clue (`WorldScene`).
 - `E`: Toggle Inventory modal (**centralized in `UIManager`**).
 - `P` / `Tab`: Toggle Squad & Cases Dossier modal (**centralized in `UIManager`**).
-- `M`: Toggle Patient Medical & Allergy Sheet modal (**centralized in `UIManager`**).
+- `M`: Toggle 3-column Player Menu (Allergy Poster | Exek Profile | Full-Body Status) modal (**centralized in `UIManager`**).
 - `L`: Toggle EN/ES language live (`UIManager`, `TitleScene`, `DoctorMinigameScene`).
 - `Esc`: Close active modal (`UIManager`).
 - `1–7`: Select surgical instrument inside `DoctorMinigameScene`.
-- `Click Face` / `Backspace`: Zoom into Alex's centered face view / return to body view inside `DoctorMinigameScene`.
+- `Click Face` / `Backspace`: Zoom into Exek's centered face view / return to body view inside `DoctorMinigameScene`.
 - **CombatScene (Final Fantasy ATB Strategic Battles)**: `W/S` or `↑/↓` Navigate command/target menu, `Enter`/`Space` or `Mouse Click` Confirm action or pick target directly on battlefield, `Esc`/`Backspace` Back / Flee, `L` Language toggle.
 - Never attach duplicate global `E`/`P`/`M`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `WorldScene` sets `modalBlocked = true` and zeroes player velocity.
 

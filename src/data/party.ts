@@ -2,7 +2,7 @@ import type { LimbPart, PartyMember, ProstheticOffer, UpgradeRecipe } from '../c
 
 /**
  * The 5-person expedition squad:
- * 1. Alex Mercer — Player (Physical Labor Specialist)
+ * 1. Exek — Player (Physical Labor Specialist)
  * 2. Elena Vance — Mechanic
  * 3. Marcus Cole — Investigator
  * 4. Sofia Reyes — Supply Merchant
@@ -11,7 +11,7 @@ import type { LimbPart, PartyMember, ProstheticOffer, UpgradeRecipe } from '../c
 export const PARTY_MEMBERS: PartyMember[] = [
   {
     id: 'player',
-    name: 'Alex Mercer',
+    name: 'Exek',
     role: 'physical_specialist',
     roleKey: 'role.physical_specialist',
     bioKey: 'member.player.bio',
