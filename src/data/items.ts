@@ -12,6 +12,19 @@ export const ITEMS: Record<string, ItemDefinition> = {
     stackable: true,
     iconColor: '#e8eef5',
     healHp: 20,
+    staunchBleed: true,
+  },
+  compression_wrap: {
+    id: 'compression_wrap',
+    nameKey: 'item.compression_wrap.name',
+    descKey: 'item.compression_wrap.desc',
+    category: 'consumable',
+    buyPrice: 24,
+    sellPrice: 12,
+    stackable: true,
+    iconColor: '#9be7d8',
+    healHp: 12,
+    staunchBleed: true,
   },
   ration_bar: {
     id: 'ration_bar',
@@ -46,6 +59,7 @@ export const ITEMS: Record<string, ItemDefinition> = {
     iconColor: '#ea6161',
     healHp: 45,
     cureMinorInjury: true,
+    staunchAllBleeds: true,
   },
   sweet_candy: {
     id: 'sweet_candy',

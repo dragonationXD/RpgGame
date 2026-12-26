@@ -79,6 +79,7 @@ f:\RPG_Game
 │   │   └── worldMap.ts           # 60x45 tilemap, zones, pickups, obstacles, hazards, allergens
 │   ├── systems/                  # Pure, unit-testable headless RPG logic
 │   │   ├── AllergySystem.ts
+│   │   ├── HealthSystem.ts       # Hemorrhage, natural scarring & bandaging engine
 │   │   ├── InventorySystem.ts
 │   │   ├── PartySystem.ts
 │   │   ├── InvestigationSystem.ts
@@ -104,6 +105,7 @@ f:\RPG_Game
 │       └── ToastManager.ts       # Non-blocking notification toasts
 └── tests/
     ├── allergy.test.ts
+    ├── health.test.ts
     ├── i18n.test.ts
     ├── inventory.test.ts
     ├── investigation.test.ts

@@ -1,6 +1,7 @@
 import { EventBus } from '../core/EventBus';
 import { FATAL_BLOOD_THRESHOLD_PCT, GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
+import { getAllergenDef } from '../data/allergies';
 import { WORLD_ENEMIES } from '../data/enemies';
 import { TOOL_NAME_KEYS } from '../data/party';
 import { MAP_HEIGHT, MAP_WIDTH, TILE_SIZE, ZONES } from '../data/worldMap';
@@ -35,9 +36,33 @@ export class HudView {
     const injuriesHtml =
       snap.injuries.length > 0
         ? snap.injuries
-            .map((inj) => `<span class="chip chip-injury">${t(`injury.${inj.type}`)}</span>`)
+            .map((inj) => {
+              if (inj.bleedState === 'bleeding') {
+                return `<span class="chip chip-bleeding">🩸 ${t(`injury.${inj.type}`)} -${(inj.bleedRatePerSec ?? 0).toFixed(2)}%/s</span>`;
+              }
+              if (inj.bleedState === 'bandaged') {
+                return `<span class="chip chip-bandaged">🩹 ${t(`injury.${inj.type}`)}</span>`;
+              }
+              if (inj.bleedState === 'scarred') {
+                return `<span class="chip chip-scarred">✦ ${t(`injury.${inj.type}`)}</span>`;
+              }
+              return `<span class="chip chip-injury">${t(`injury.${inj.type}`)}</span>`;
+            })
             .join('')
         : `<span class="chip chip-healthy">${t('ui.healthy')}</span>`;
+
+    const bleedBannerHtml = snap.isBleeding
+      ? `
+        <div class="bleed-alert-row">
+          <span class="bleed-pill">🩸 ${t('hud.bleedingRate', { rate: snap.totalBleedRatePerSec.toFixed(2) })}</span>
+          ${
+            GameState.hasBandageItem()
+              ? `<button class="quick-bandage-btn" data-action="quick-bandage">🩹 ${t('ui.bandageNow')}</button>`
+              : ''
+          }
+        </div>
+      `
+      : '';
 
     const visionBadge = snap.isTotallyBlind
       ? `<span class="chip chip-injury">${t('hud.totalBlindness')}</span>`
@@ -46,21 +71,32 @@ export class HudView {
         : '';
 
     const lossParts: string[] = [
-      ...snap.permanentLosses.lostEyes.map((e) => t(`loss.${e}`)),
-      ...snap.permanentLosses.lostLimbs.map((l) => t(`loss.${l}`)),
+      ...snap.permanentLosses.lostEyes.map((e) => `<span class="chip chip-deceased">− ${t(`loss.${e}`)}</span>`),
+      ...snap.permanentLosses.lostLimbs.map((l) => {
+        const lb = snap.limbBleeds.find((b) => b.part === l);
+        if (lb?.bleedState === 'bleeding') {
+          return `<span class="chip chip-bleeding">🩸 ${t(`loss.${l}`)} -${lb.bleedRatePerSec.toFixed(2)}%/s</span>`;
+        }
+        if (lb?.bleedState === 'bandaged') {
+          return `<span class="chip chip-bandaged">🩹 ${t(`loss.${l}`)}</span>`;
+        }
+        if (lb?.bleedState === 'scarred') {
+          return `<span class="chip chip-scarred">✦ ${t(`loss.${l}`)}</span>`;
+        }
+        return `<span class="chip chip-deceased">− ${t(`loss.${l}`)}</span>`;
+      }),
     ];
     if (snap.permanentLosses.lostTeeth > 0) {
-      lossParts.push(t('loss.teethCount', { count: snap.permanentLosses.lostTeeth }));
+      lossParts.push(
+        `<span class="chip chip-deceased">− ${t('loss.teethCount', { count: snap.permanentLosses.lostTeeth })}</span>`,
+      );
     }
     const prostheticChips = snap.prostheticLimbs.map(
       (p) => `<span class="chip chip-tool">⚙ ${t(`prosthetic.${p}.short`)}</span>`,
     );
-    const lossChips = lossParts.map(
-      (lbl) => `<span class="chip chip-deceased">− ${lbl}</span>`,
-    );
     const lossesHtml =
-      lossChips.length > 0 || prostheticChips.length > 0
-        ? `<div class="injury-chips">${[...lossChips, ...prostheticChips].join('')}</div>`
+      lossParts.length > 0 || prostheticChips.length > 0
+        ? `<div class="injury-chips">${[...lossParts, ...prostheticChips].join('')}</div>`
         : '';
 
     const langLabel = I18nManager.getLocale() === 'es' ? 'ES | en' : 'EN | es';
@@ -96,6 +132,7 @@ export class HudView {
           <span>${t('ui.casesResolved', { done: snap.resolvedCount, total: snap.totalPersons })}</span>
         </div>
         <div class="injury-chips">${injuriesHtml}${visionBadge}</div>
+        ${bleedBannerHtml}
         ${lossesHtml}
       </div>
 
@@ -126,6 +163,41 @@ export class HudView {
       </div>
     `;
 
+    this.root.querySelector('[data-action="quick-bandage"]')?.addEventListener('click', () => {
+      const res = GameState.bandageTarget();
+      if (!res.applied) {
+        SoundManager.medicalError();
+        EventBus.emit('toast:show', { message: t('toast.noBandages'), kind: 'warn' });
+        return;
+      }
+      SoundManager.medicalSuccess();
+      EventBus.emit('toast:show', { message: t('toast.bandagedWound'), kind: 'success' });
+      if (res.allergicTo) {
+        const alg = getAllergenDef(res.allergicTo);
+        SoundManager.allergyAlert();
+        EventBus.emit('toast:show', {
+          message: t('toast.allergicItemReaction', {
+            item: res.itemUsed ? t(`item.${res.itemUsed}.name`) : '',
+            allergen: t(alg.nameKey),
+            damage: alg.damage,
+            body: t(`injury.${alg.bodyInjury}`),
+            face: t(`injury.${alg.faceInjury}`),
+          }),
+          kind: 'error',
+          durationMs: 4400,
+        });
+        if (res.died) {
+          const bloodPercent = GameState.getBloodPercent();
+          SoundManager.flatline();
+          EventBus.emit('toast:show', {
+            message: t('toast.bloodDeath', { pct: bloodPercent }),
+            kind: 'error',
+            durationMs: 4800,
+          });
+          EventBus.emit('modal:open', { type: 'blood_death', bloodPercent });
+        }
+      }
+    });
     this.root.querySelector('[data-action="sheet"]')?.addEventListener('click', () => {
       SoundManager.uiClick();
       EventBus.emit('modal:open', { type: 'medical_sheet', isIntro: false });

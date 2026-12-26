@@ -106,6 +106,13 @@ export class InventoryModal {
             message: t('toast.usedItem', { item: def ? t(def.nameKey) : itemId }),
             kind: 'success',
           });
+          if (res.bandagedCount && res.bandagedCount > 0) {
+            EventBus.emit('toast:show', {
+              message: t('toast.bandagedWound'),
+              kind: 'success',
+              durationMs: 3200,
+            });
+          }
           if (res.cavityDeveloped) {
             SoundManager.injury();
             EventBus.emit('toast:show', {

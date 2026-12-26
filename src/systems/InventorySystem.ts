@@ -1,12 +1,16 @@
-import type { EquipSlot, InjuryInstance, InventorySlot } from '../core/types';
+import type { EquipSlot, InjuryInstance, InventorySlot, LimbBleedInstance } from '../core/types';
 import { getItemDef } from '../data/items';
+import { HealthSystem } from './HealthSystem';
 
 export interface UseItemResult {
   used: boolean;
   hpRestored: number;
   staminaRestored: number;
   curedInjuryId: string | null;
+  bandagedCount?: number;
 }
+
+const healthHelper = new HealthSystem();
 
 export class InventorySystem {
   private slots: InventorySlot[] = [];
@@ -75,15 +79,23 @@ export class InventorySystem {
     itemId: string,
     stats: { hp: number; maxHp: number; stamina: number; maxStamina: number },
     injuries: InjuryInstance[],
+    limbBleeds: LimbBleedInstance[] = [],
   ): UseItemResult {
     const def = getItemDef(itemId);
     if (!def || def.category !== 'consumable' || !this.hasItem(itemId, 1)) {
-      return { used: false, hpRestored: 0, staminaRestored: 0, curedInjuryId: null };
+      return {
+        used: false,
+        hpRestored: 0,
+        staminaRestored: 0,
+        curedInjuryId: null,
+        bandagedCount: 0,
+      };
     }
 
     let hpRestored = 0;
     let staminaRestored = 0;
     let curedInjuryId: string | null = null;
+    let bandagedCount = 0;
 
     if (def.healHp) {
       const nextHp = Math.min(stats.maxHp, stats.hp + def.healHp);
@@ -104,8 +116,15 @@ export class InventorySystem {
       }
     }
 
+    if (def.staunchAllBleeds) {
+      bandagedCount = healthHelper.bandageAll(injuries, limbBleeds);
+    } else if (def.staunchBleed) {
+      const res = healthHelper.bandageOne(injuries, limbBleeds);
+      bandagedCount = res.bandaged ? 1 : 0;
+    }
+
     this.removeItem(itemId, 1);
-    return { used: true, hpRestored, staminaRestored, curedInjuryId };
+    return { used: true, hpRestored, staminaRestored, curedInjuryId, bandagedCount };
   }
 
   equipItem(

@@ -144,6 +144,8 @@ export class WorldScene extends Phaser.Scene {
   private lastAllergyHitTime = 0;
   private stateEmitTimer = 0;
   private lastAppearanceKey = '';
+  private isPlayerMoving = false;
+  private bloodDripTimer = 0;
   private unsubs: Array<() => void> = [];
 
   constructor() {
@@ -162,6 +164,8 @@ export class WorldScene extends Phaser.Scene {
     this.clearingObstacle = null;
     this.modalBlocked = false;
     this.combatCooldownUntil = 0;
+    this.isPlayerMoving = false;
+    this.bloodDripTimer = 0;
 
     this.physics.world.setBounds(0, 0, WORLD_WIDTH_PX, WORLD_HEIGHT_PX);
 
@@ -799,6 +803,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.updateMovement(dt);
+    this.updateFieldBleeding(dt);
     this.updateEnemies(time, dt);
     this.updateAllergenExposure(time);
     this.updateLaborProgress(dt);
@@ -826,6 +831,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.clearingObstacle) {
       body.setVelocity(0, 0);
+      this.isPlayerMoving = false;
       return;
     }
 
@@ -838,6 +844,7 @@ export class WorldScene extends Phaser.Scene {
 
     const speed = 215 * GameState.getMovementSpeedMultiplier();
     if (vx !== 0 || vy !== 0) {
+      this.isPlayerMoving = true;
       const len = Math.hypot(vx, vy);
       body.setVelocity((vx / len) * speed, (vy / len) * speed);
       this.player.setFlipX(vx < 0);
@@ -847,10 +854,56 @@ export class WorldScene extends Phaser.Scene {
         GameState.restoreStaminaPassive(14 * dt);
       }
     } else {
+      this.isPlayerMoving = false;
       body.setVelocity(0, 0);
       this.player.setRotation(0);
       const regen = GameState.currentZone === 'base_camp' ? 24 : 9;
       GameState.restoreStaminaPassive(regen * dt);
+    }
+  }
+
+  private updateFieldBleeding(dt: number): void {
+    const healthTick = GameState.tickFieldHealth(dt, this.isPlayerMoving);
+
+    for (const inj of healthTick.newlyScarredInjuries) {
+      SoundManager.medicalSuccess();
+      EventBus.emit('toast:show', {
+        message: t('toast.woundScarred', { injury: t(`injury.${inj.type}`) }),
+        kind: 'info',
+        durationMs: 3600,
+      });
+    }
+    for (const part of healthTick.newlyScarredLimbs) {
+      SoundManager.medicalSuccess();
+      EventBus.emit('toast:show', {
+        message: t('toast.stumpScarred', { part: t(`loss.${part}`) }),
+        kind: 'info',
+        durationMs: 3800,
+      });
+    }
+
+    if (GameState.health.getActiveBleedCount(GameState.injuries, GameState.limbBleeds) > 0) {
+      this.bloodDripTimer += dt;
+      if (this.bloodDripTimer >= 0.55) {
+        this.bloodDripTimer = 0;
+        const jx = (Math.random() - 0.5) * 14;
+        const drop = this.add
+          .circle(this.player.x + jx, this.player.y + 14, 2.5 + Math.random() * 1.5, 0xa81616, 0.85)
+          .setDepth(2);
+        this.tweens.add({
+          targets: drop,
+          alpha: 0,
+          scale: 0.7,
+          duration: 2200,
+          onComplete: () => drop.destroy(),
+        });
+      }
+    } else {
+      this.bloodDripTimer = 0;
+    }
+
+    if (healthTick.died) {
+      this.handleBloodLossDeath();
     }
   }
 

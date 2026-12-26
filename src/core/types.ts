@@ -22,6 +22,8 @@ export type InjuryType =
 
 export type WoundRegion = 'body' | 'face';
 
+export type WoundBleedState = 'none' | 'bleeding' | 'bandaged' | 'scarred';
+
 export type EyeSide = 'left_eye' | 'right_eye';
 
 export type LimbPart = 'left_arm' | 'right_arm' | 'left_leg' | 'right_leg';
@@ -129,6 +131,8 @@ export interface ItemDefinition {
   restoreStamina?: number;
   sugarPoints?: number;
   cureMinorInjury?: boolean;
+  staunchBleed?: boolean;
+  staunchAllBleeds?: boolean;
   equipSlot?: EquipSlot;
   injuryRiskReduction?: number;
   maxStaminaBonus?: number;
@@ -145,6 +149,18 @@ export interface InjuryInstance {
   severity: 1 | 2;
   bodyZoneKey: string;
   region: WoundRegion;
+  bleedState?: WoundBleedState;
+  bleedRatePerSec?: number;
+  scarProgress?: number;
+  scarDurationSec?: number;
+}
+
+export interface LimbBleedInstance {
+  part: LimbPart;
+  bleedState: 'bleeding' | 'bandaged' | 'scarred';
+  bleedRatePerSec: number;
+  scarProgress: number;
+  scarDurationSec: number;
 }
 
 export interface PartyMember {
@@ -365,6 +381,10 @@ export interface GameStateSnapshot {
   credits: number;
   toolTier: 1 | 2 | 3;
   injuries: InjuryInstance[];
+  limbBleeds: LimbBleedInstance[];
+  totalBleedRatePerSec: number;
+  activeBleedCount: number;
+  isBleeding: boolean;
   permanentLosses: PermanentLosses;
   prostheticLimbs: LimbPart[];
   conjunctivitisCount: number;

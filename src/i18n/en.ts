@@ -30,6 +30,8 @@ export const en = {
   'ui.none': 'None',
   'ui.hp': 'Blood',
   'ui.bloodFatalTag': 'Fatal ≤{pct}%',
+  'ui.bandageNow': 'Bandage',
+  'hud.bleedingRate': 'BLEEDING -{rate}%/s',
   'ui.stamina': 'Stamina',
   'ui.toolTier': 'Tool Tier {tier}',
   'ui.casesResolved': 'Cases {done}/{total}',
@@ -94,6 +96,10 @@ export const en = {
   'toast.allergicReaction': 'WHOLE-BODY ALLERGIC REACTION ({allergen})! -{damage}% Blood, -{stamina} ST ({body} + {face}).',
   'toast.allergicItemReaction': 'ALLERGY TRIGGER: {item} contains {allergen}! -{damage}% Blood ({body} + {face}).',
   'toast.bloodDeath': 'CRITICAL BLOOD LOSS ({pct}%): Exek did not survive.',
+  'toast.bandagedWound': 'Bandaged wound and stopped the bleeding!',
+  'toast.noBandages': 'No bandages or compression wraps left!',
+  'toast.woundScarred': 'Your {injury} scarred over and stopped bleeding.',
+  'toast.stumpScarred': 'Your {part} stump clotted and scarred over.',
   'toast.sugarCavity': 'Too many sweets! You developed a tooth cavity.',
   'toast.surgeryDeath': 'Exek did not survive the surgical error. Starting a new expedition.',
 
@@ -168,6 +174,8 @@ export const en = {
   'sheet.blindnessNote': 'Losing both eyes leaves you completely blind in the field.',
   'sheet.sugarNote': 'Eating too many sweets (sugar) causes tooth cavities.',
   'sheet.bloodFatalNote': 'CRITICAL: Exek will die if blood volume drops to {pct}% or lower.',
+  'sheet.bleedingNote':
+    'Open wounds and amputated limbs bleed continuously until bandaged or naturally scarred over (resting speeds up clotting).',
   'sheet.confirmBtn': 'Understood — Enter Valley',
 
   // Player Profile (Exek)
@@ -210,6 +218,14 @@ export const en = {
   'status.visionPartial': 'One Eye Lost',
   'status.creditsLabel': 'Credits',
   'status.bloodWarning': '⚠ Dies at {pct}% blood or lower',
+  'status.bleedHeader': 'Hemorrhage',
+  'status.bleedActive': 'Bleeding (-{rate}%/s)',
+  'status.bleedStable': 'No active bleeding (0%/s)',
+  'status.state.bleeding': 'Bleeding',
+  'status.state.bandaged': 'Bandaged',
+  'status.state.scarred': 'Scarred',
+  'status.scarringPct': 'Scarring: {pct}%',
+  'status.stumpTitle': 'Amputated {part}',
 
   // Blood Loss Death Modal
   'death.blood.title': 'EXEK DECEASED',
@@ -309,13 +325,16 @@ export const en = {
 
   // Items
   'item.bandage.name': 'Field Bandage',
-  'item.bandage.desc': 'Restores +20% Blood in the field. Cannot remove deep shrapnel.',
+  'item.bandage.desc': 'Restores +20% Blood and stops bleeding on 1 wound or stump.',
+  'item.compression_wrap.name': 'Compression Wrap',
+  'item.compression_wrap.desc':
+    'Latex-free hemostatic wrap. Restores +12% Blood and stops bleeding on 1 wound or stump.',
   'item.ration_bar.name': 'Ration Bar',
   'item.ration_bar.desc': 'Dense expedition meal. Restores +35 Stamina.',
   'item.energy_tonic.name': 'Energy Tonic',
   'item.energy_tonic.desc': 'Electrolyte ampoule. Restores +65 Stamina.',
   'item.medkit.name': 'Trauma Medkit',
-  'item.medkit.desc': 'Restores +45% Blood and eases 1 burn or contusion.',
+  'item.medkit.desc': 'Restores +45% Blood, stops all active bleeding, and eases 1 burn or contusion.',
   'item.sweet_candy.name': 'Honey Drops',
   'item.sweet_candy.desc': 'Sweet candy (+25 ST, +5% Blood). High sugar may cause cavities.',
   'item.chocolate_bar.name': 'Chocolate Bar',

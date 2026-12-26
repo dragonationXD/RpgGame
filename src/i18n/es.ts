@@ -32,6 +32,8 @@ export const es: Record<keyof typeof en, string> = {
   'ui.none': 'Ninguno',
   'ui.hp': 'Sangre',
   'ui.bloodFatalTag': 'Mortal ≤{pct}%',
+  'ui.bandageNow': 'Vendar',
+  'hud.bleedingRate': 'SANGRANDO -{rate}%/s',
   'ui.stamina': 'Energía',
   'ui.toolTier': 'Herramienta Nv. {tier}',
   'ui.casesResolved': 'Casos {done}/{total}',
@@ -96,6 +98,10 @@ export const es: Record<keyof typeof en, string> = {
   'toast.allergicReaction': '¡REACCIÓN ALÉRGICA EN TODO EL CUERPO ({allergen})! -{damage}% Sangre, -{stamina} EN ({body} + {face}).',
   'toast.allergicItemReaction': '¡ALERGIA ACTIVADA: {item} contiene {allergen}! -{damage}% Sangre ({body} + {face}).',
   'toast.bloodDeath': 'PÉRDIDA CRÍTICA DE SANGRE ({pct}%): Exek no sobrevivió.',
+  'toast.bandagedWound': '¡Vendaste la herida y detuviste la hemorragia!',
+  'toast.noBandages': '¡No te quedan vendas ni vendas compresivas!',
+  'toast.woundScarred': 'Tu herida ({injury}) se cicatrizó y dejó de sangrar.',
+  'toast.stumpScarred': 'El muñón de {part} se coaguló y cicatrizó.',
   'toast.sugarCavity': '¡Demasiados dulces! Desarrollaste una caries dental.',
   'toast.surgeryDeath': 'Exek no sobrevivió al error quirúrgico. Iniciando una nueva expedición.',
 
@@ -170,6 +176,8 @@ export const es: Record<keyof typeof en, string> = {
   'sheet.blindnessNote': 'Perder ambos ojos te deja completamente ciego en el campo.',
   'sheet.sugarNote': 'Comer demasiados dulces (azúcar) provoca caries dentales.',
   'sheet.bloodFatalNote': 'CRÍTICO: Exek morirá si su nivel de sangre llega al {pct}% o menos.',
+  'sheet.bleedingNote':
+    'Las heridas abiertas y extremidades perdidas sangran continuamente hasta vendarlas o hasta que cicatricen (descansar acelera la cicatrización).',
   'sheet.confirmBtn': 'Entendido — Entrar al Valle',
 
   // Player Profile (Exek)
@@ -212,6 +220,14 @@ export const es: Record<keyof typeof en, string> = {
   'status.visionPartial': 'Un Ojo Perdido',
   'status.creditsLabel': 'Créditos',
   'status.bloodWarning': '⚠ Muere al llegar al {pct}% de sangre o menos',
+  'status.bleedHeader': 'Hemorragia',
+  'status.bleedActive': 'Sangrando (-{rate}%/s)',
+  'status.bleedStable': 'Sin sangrado activo (0%/s)',
+  'status.state.bleeding': 'Sangrando',
+  'status.state.bandaged': 'Vendada',
+  'status.state.scarred': 'Cicatrizada',
+  'status.scarringPct': 'Cicatrizando: {pct}%',
+  'status.stumpTitle': 'Muñón: {part}',
 
   // Blood Loss Death Modal
   'death.blood.title': 'EXEK HA FALLECIDO',
@@ -311,13 +327,16 @@ export const es: Record<keyof typeof en, string> = {
 
   // Items
   'item.bandage.name': 'Venda de Campo',
-  'item.bandage.desc': 'Restaura +20% de Sangre en el campo. No extrae esquirlas profundas.',
+  'item.bandage.desc': 'Restaura +20% de Sangre y detiene el sangrado en 1 herida o muñón.',
+  'item.compression_wrap.name': 'Venda Compresiva',
+  'item.compression_wrap.desc':
+    'Venda hemostática sin látex. Restaura +12% de Sangre y detiene el sangrado en 1 herida o muñón.',
   'item.ration_bar.name': 'Barra de Ración',
   'item.ration_bar.desc': 'Comida energética de expedición. Restaura +35 de Energía.',
   'item.energy_tonic.name': 'Tónico Energético',
   'item.energy_tonic.desc': 'Ampolla con electrolitos. Restaura +65 de Energía.',
   'item.medkit.name': 'Botiquín de Trauma',
-  'item.medkit.desc': 'Restaura +45% de Sangre y alivia 1 quemadura o contusión.',
+  'item.medkit.desc': 'Restaura +45% de Sangre, detiene todo sangrado activo y alivia 1 quemadura o contusión.',
   'item.sweet_candy.name': 'Caramelos de Miel',
   'item.sweet_candy.desc': 'Dulce rápido (+25 EN, +5% Sangre). Mucho azúcar puede causar caries.',
   'item.chocolate_bar.name': 'Barra de Chocolate',

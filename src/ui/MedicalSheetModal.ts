@@ -5,7 +5,7 @@ import {
   GameState,
 } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
-import type { GameStateSnapshot, InjuryInstance } from '../core/types';
+import type { GameStateSnapshot, InjuryInstance, LimbPart } from '../core/types';
 import { getAllergenDef } from '../data/allergies';
 import { COMBAT_HEROES } from '../data/enemies';
 import { getItemDef } from '../data/items';
@@ -215,16 +215,71 @@ function renderFullBodySvg(snap: GameStateSnapshot): string {
       </g>
     `;
 
-  // Injury pulse markers mapped onto body diagram coordinates
+  // Injury & limb stump markers mapped onto body diagram coordinates
   const woundMarkers = snap.injuries
     .map((inj: InjuryInstance, idx: number) => {
       const base = ZONE_COORDS[inj.bodyZoneKey] ?? { x: 100, y: 120 };
       const jitterX = (idx % 2 === 0 ? -1 : 1) * (Math.floor(idx / 2) * 3);
-      const color = inj.type === 'limb_infection' ? '#b18cf5' : '#ff5a5a';
+      const x = base.x + jitterX;
+      const y = base.y;
+      if (inj.bleedState === 'bandaged') {
+        return `
+          <g class="wound-marker" transform="translate(${x}, ${y})">
+            <rect x="-7" y="-5" width="14" height="10" rx="2" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" />
+            <line x1="-3" y1="0" x2="3" y2="0" stroke="#57d6be" stroke-width="1.6" />
+            <line x1="0" y1="-3" x2="0" y2="3" stroke="#57d6be" stroke-width="1.6" />
+          </g>
+        `;
+      }
+      if (inj.bleedState === 'scarred') {
+        return `
+          <g class="wound-marker" transform="translate(${x}, ${y})">
+            <line x1="-5" y1="-3" x2="5" y2="3" stroke="#d8b98a" stroke-width="2" stroke-linecap="round" />
+            <line x1="-3" y1="2" x2="-1" y2="-2" stroke="#f0d9b5" stroke-width="1" />
+            <line x1="1" y1="-1" x2="3" y2="3" stroke="#f0d9b5" stroke-width="1" />
+          </g>
+        `;
+      }
+      const isBleed = inj.bleedState === 'bleeding';
+      const color = inj.type === 'limb_infection' ? '#b18cf5' : isBleed ? '#dc2626' : '#ff5a5a';
       return `
-        <g class="wound-marker" transform="translate(${base.x + jitterX}, ${base.y})">
+        <g class="wound-marker" transform="translate(${x}, ${y})">
           <circle class="wound-pulse-ring" r="7" fill="none" stroke="${color}" stroke-width="2" />
           <circle r="4" fill="${color}" stroke="#ffffff" stroke-width="1" />
+          ${isBleed ? `<path d="M0 5 C-2.5 9, 2.5 9, 0 12" fill="#dc2626" opacity="0.9" />` : ''}
+        </g>
+      `;
+    })
+    .join('');
+
+  const stumpCoords: Record<LimbPart, { x: number; y: number }> = {
+    left_arm: { x: 54, y: 110 },
+    right_arm: { x: 146, y: 110 },
+    left_leg: { x: 83, y: 198 },
+    right_leg: { x: 117, y: 198 },
+  };
+  const stumpMarkers = snap.limbBleeds
+    .map((lb) => {
+      const c = stumpCoords[lb.part];
+      if (lb.bleedState === 'bandaged') {
+        return `
+          <g transform="translate(${c.x}, ${c.y})">
+            <rect x="-10" y="-4" width="20" height="8" rx="2" fill="#f1f5f9" stroke="#57d6be" stroke-width="1.3" />
+          </g>
+        `;
+      }
+      if (lb.bleedState === 'scarred') {
+        return `
+          <g transform="translate(${c.x}, ${c.y})">
+            <line x1="-8" y1="0" x2="8" y2="0" stroke="#d8b98a" stroke-width="2.2" stroke-linecap="round" />
+          </g>
+        `;
+      }
+      return `
+        <g class="wound-marker" transform="translate(${c.x}, ${c.y})">
+          <circle class="wound-pulse-ring" r="8" fill="none" stroke="#dc2626" stroke-width="2" />
+          <circle r="4.5" fill="#dc2626" stroke="#fff" stroke-width="1" />
+          <path d="M0 5 C-3 10, 3 10, 0 14" fill="#dc2626" />
         </g>
       `;
     })
@@ -292,8 +347,9 @@ function renderFullBodySvg(snap: GameStateSnapshot): string {
           : `<path d="M93 61 Q100 64 107 61" fill="none" stroke="#8a5a42" stroke-width="2" stroke-linecap="round" />`
       }
 
-      <!-- Active Injury Markers -->
+      <!-- Active Injury & Stump Markers -->
       ${woundMarkers}
+      ${stumpMarkers}
     </svg>
   `;
 }
@@ -385,15 +441,96 @@ export class MedicalSheetModal {
       })
       .join('');
 
-    // RIGHT COLUMN: Active Injuries & Permanent Losses chips
+    // RIGHT COLUMN: Active Injuries, Bleeding Stumps & Permanent Losses
+    const canBandage = GameState.hasBandageItem();
+
+    const bleedInjuryRows = snap.injuries.map((inj) => {
+      const state = inj.bleedState ?? 'none';
+      const scarPct = Math.round((inj.scarProgress ?? 0) * 100);
+      const badgeHtml =
+        state === 'bleeding'
+          ? `<span class="chip chip-bleeding">🩸 ${t('status.state.bleeding')} -${(inj.bleedRatePerSec ?? 0).toFixed(2)}%/s</span>`
+          : state === 'bandaged'
+            ? `<span class="chip chip-bandaged">🩹 ${t('status.state.bandaged')}</span>`
+            : state === 'scarred'
+              ? `<span class="chip chip-scarred">✦ ${t('status.state.scarred')}</span>`
+              : `<span class="chip chip-injury">${t('injury.' + inj.type)}</span>`;
+
+      const scarBarHtml =
+        state === 'bleeding'
+          ? `
+            <div class="scar-row">
+              <span>${t('status.scarringPct', { pct: scarPct })}</span>
+              <div class="scar-bar-track"><div class="scar-bar-fill" style="width:${scarPct}%"></div></div>
+            </div>
+          `
+          : '';
+
+      const actionHtml =
+        state === 'bleeding'
+          ? `<button class="btn-bandage-inline" data-bandage-injury="${inj.id}" ${canBandage ? '' : 'disabled'}>🩹 ${t('ui.bandageNow')}</button>`
+          : '';
+
+      return `
+        <div class="wound-status-row">
+          <div class="wound-status-main">
+            <div class="wound-status-title">
+              <strong>${t(`injury.${inj.type}`)}</strong>
+              <span class="wound-status-zone">${t(inj.bodyZoneKey)}</span>
+            </div>
+            <div class="wound-status-meta">
+              ${badgeHtml}
+              ${actionHtml}
+            </div>
+          </div>
+          ${scarBarHtml}
+        </div>
+      `;
+    });
+
+    const bleedStumpRows = snap.limbBleeds.map((lb) => {
+      const scarPct = Math.round(lb.scarProgress * 100);
+      const badgeHtml =
+        lb.bleedState === 'bleeding'
+          ? `<span class="chip chip-bleeding">🩸 ${t('status.state.bleeding')} -${lb.bleedRatePerSec.toFixed(2)}%/s</span>`
+          : lb.bleedState === 'bandaged'
+            ? `<span class="chip chip-bandaged">🩹 ${t('status.state.bandaged')}</span>`
+            : `<span class="chip chip-scarred">✦ ${t('status.state.scarred')}</span>`;
+
+      const scarBarHtml =
+        lb.bleedState === 'bleeding'
+          ? `
+            <div class="scar-row">
+              <span>${t('status.scarringPct', { pct: scarPct })}</span>
+              <div class="scar-bar-track"><div class="scar-bar-fill" style="width:${scarPct}%"></div></div>
+            </div>
+          `
+          : '';
+
+      const actionHtml =
+        lb.bleedState === 'bleeding'
+          ? `<button class="btn-bandage-inline" data-bandage-limb="${lb.part}" ${canBandage ? '' : 'disabled'}>🩹 ${t('ui.bandageNow')}</button>`
+          : '';
+
+      return `
+        <div class="wound-status-row wound-stump-row">
+          <div class="wound-status-main">
+            <div class="wound-status-title">
+              <strong>${t('status.stumpTitle', { part: t(`loss.${lb.part}`) })}</strong>
+            </div>
+            <div class="wound-status-meta">
+              ${badgeHtml}
+              ${actionHtml}
+            </div>
+          </div>
+          ${scarBarHtml}
+        </div>
+      `;
+    });
+
     const activeInjuriesHtml =
-      snap.injuries.length > 0
-        ? `<div class="injury-chips">${snap.injuries
-            .map(
-              (inj) =>
-                `<span class="chip chip-injury">${t(`injury.${inj.type}`)} · ${t(inj.bodyZoneKey)}</span>`,
-            )
-            .join('')}</div>`
+      bleedInjuryRows.length > 0 || bleedStumpRows.length > 0
+        ? `<div class="wound-status-list">${[...bleedStumpRows, ...bleedInjuryRows].join('')}</div>`
         : `<div class="injury-chips"><span class="chip chip-healthy">${t('ui.healthy')}</span></div>`;
 
     const lossChips: string[] = [
@@ -526,6 +663,7 @@ export class MedicalSheetModal {
                 <div class="card profile-notes-card">
                   <div class="section-label" style="margin-top:0">${t('profile.clinicalNotesHeader')}</div>
                   <div class="card-meta blood-note">🩸 ${t('sheet.bloodFatalNote', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</div>
+                  <div class="card-meta">${t('sheet.bleedingNote')}</div>
                   <div class="card-meta">${t('sheet.visionPenaltyNote')}</div>
                   <div class="card-meta">${t('sheet.blindnessNote')}</div>
                   <div class="card-meta">${t('sheet.limbPenaltyNote')}</div>
@@ -571,6 +709,12 @@ export class MedicalSheetModal {
                       <div class="blood-threshold-mark" style="left:${FATAL_BLOOD_THRESHOLD_PCT}%"></div>
                     </div>
                     <div class="blood-fatal-callout">${t('status.bloodWarning', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</div>
+                    <div class="status-metric-row" style="margin-top:6px">
+                      <span>${t('status.bleedHeader')}</span>
+                      <strong style="color:${snap.isBleeding ? '#ff6b6b' : '#58cf85'}">
+                        ${snap.isBleeding ? `🩸 ${t('status.bleedActive', { rate: snap.totalBleedRatePerSec.toFixed(2) })}` : `✓ ${t('status.bleedStable')}`}
+                      </strong>
+                    </div>
                   </div>
 
                   <div class="stat-row">
@@ -671,6 +815,58 @@ export class MedicalSheetModal {
       btn.addEventListener('click', () => {
         SoundManager.uiClick();
         EventBus.emit('modal:close');
+      });
+    });
+
+    const handleBandageClick = (
+      target: { kind: 'injury'; id: string } | { kind: 'limb'; part: LimbPart },
+    ) => {
+      const res = GameState.bandageTarget(target);
+      if (!res.applied) {
+        SoundManager.medicalError();
+        EventBus.emit('toast:show', { message: t('toast.noBandages'), kind: 'warn' });
+        return;
+      }
+      SoundManager.medicalSuccess();
+      EventBus.emit('toast:show', { message: t('toast.bandagedWound'), kind: 'success' });
+      if (res.allergicTo) {
+        const alg = getAllergenDef(res.allergicTo);
+        SoundManager.allergyAlert();
+        EventBus.emit('toast:show', {
+          message: t('toast.allergicItemReaction', {
+            item: res.itemUsed ? t(`item.${res.itemUsed}.name`) : '',
+            allergen: t(alg.nameKey),
+            damage: alg.damage,
+            body: t(`injury.${alg.bodyInjury}`),
+            face: t(`injury.${alg.faceInjury}`),
+          }),
+          kind: 'error',
+          durationMs: 4400,
+        });
+        if (res.died) {
+          const bloodPercent = GameState.getBloodPercent();
+          SoundManager.flatline();
+          EventBus.emit('toast:show', {
+            message: t('toast.bloodDeath', { pct: bloodPercent }),
+            kind: 'error',
+            durationMs: 4800,
+          });
+          EventBus.emit('modal:open', { type: 'blood_death', bloodPercent });
+          return;
+        }
+      }
+      this.render(container, isIntro);
+    };
+
+    container.querySelectorAll<HTMLButtonElement>('[data-bandage-injury]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleBandageClick({ kind: 'injury', id: btn.dataset.bandageInjury! });
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-bandage-limb]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleBandageClick({ kind: 'limb', part: btn.dataset.bandageLimb as LimbPart });
       });
     });
   }

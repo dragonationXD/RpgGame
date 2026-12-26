@@ -8,6 +8,7 @@ import type {
   GameStateSnapshot,
   InjuryInstance,
   InjuryType,
+  LimbBleedInstance,
   LimbPart,
   PermanentLosses,
   ZoneId,
@@ -21,6 +22,7 @@ import {
 } from '../data/worldMap';
 import { AllergySystem } from '../systems/AllergySystem';
 import { emptyPermanentLosses, isFaceInjuryType } from '../systems/DoctorMinigameSystem';
+import { type BandageTarget, HealthSystem } from '../systems/HealthSystem';
 import { InventorySystem } from '../systems/InventorySystem';
 import { InvestigationSystem } from '../systems/InvestigationSystem';
 import { PartySystem } from '../systems/PartySystem';
@@ -69,6 +71,7 @@ class GameStateClass {
   inCombat = false;
 
   injuries: InjuryInstance[] = [];
+  limbBleeds: LimbBleedInstance[] = [];
   permanentLosses: PermanentLosses = emptyPermanentLosses();
   prostheticLimbs: LimbPart[] = [];
   equipped: Partial<Record<EquipSlot, string>> = {};
@@ -83,6 +86,7 @@ class GameStateClass {
   readonly investigation = new InvestigationSystem();
   readonly labor = new PhysicalLaborSystem();
   readonly allergy = new AllergySystem();
+  readonly health = new HealthSystem();
 
   private injuryCounter = 1;
   private victoryShown = false;
@@ -123,9 +127,11 @@ class GameStateClass {
 
     // Start completely healthy: illnesses & injuries arise from player decisions & hazards.
     this.injuries = [];
+    this.limbBleeds = [];
 
     this.inventory.reset([
       { itemId: 'bandage', quantity: 2 },
+      { itemId: 'compression_wrap', quantity: 1 },
       { itemId: 'ration_bar', quantity: 2 },
       { itemId: 'sweet_candy', quantity: 2 },
       { itemId: 'chocolate_bar', quantity: 2 },
@@ -175,7 +181,29 @@ class GameStateClass {
         bodyZoneKey = this.pickAvailableBodyZone();
       }
     }
-    return { id, type, severity, bodyZoneKey, region };
+    return this.health.attachInjuryBleed({ id, type, severity, bodyZoneKey, region });
+  }
+
+  addLimbLoss(part: LimbPart, startBleeding = true): void {
+    const alreadyLost = this.permanentLosses.lostLimbs.includes(part);
+    if (!alreadyLost) {
+      this.permanentLosses.lostLimbs.push(part);
+    }
+    const lostZoneKey = `bodyZone.${part}`;
+    this.injuries = this.injuries.filter((i) => i.bodyZoneKey !== lostZoneKey);
+    if (startBleeding) {
+      const existing = this.limbBleeds.find((lb) => lb.part === part);
+      const fresh = this.health.createLimbBleed(part);
+      if (existing) {
+        existing.bleedState = fresh.bleedState;
+        existing.bleedRatePerSec = fresh.bleedRatePerSec;
+        existing.scarProgress = fresh.scarProgress;
+        existing.scarDurationSec = fresh.scarDurationSec;
+      } else {
+        this.limbBleeds.push(fresh);
+      }
+    }
+    EventBus.emit('state:changed');
   }
 
   addInjury(type: InjuryType, severity: 1 | 2 = 1): InjuryInstance | null {
@@ -318,7 +346,13 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
-  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId; cavityDeveloped?: boolean; died?: boolean } {
+  useItem(itemId: string): {
+    used: boolean;
+    allergicTo?: AllergenId;
+    cavityDeveloped?: boolean;
+    bandagedCount?: number;
+    died?: boolean;
+  } {
     const def = getItemDef(itemId);
     const stats = {
       hp: this.hp,
@@ -326,7 +360,7 @@ class GameStateClass {
       stamina: this.stamina,
       maxStamina: this.maxStamina,
     };
-    const result = this.inventory.useConsumable(itemId, stats, this.injuries);
+    const result = this.inventory.useConsumable(itemId, stats, this.injuries, this.limbBleeds);
     if (!result.used) return { used: false };
     this.hp = stats.hp;
     this.stamina = stats.stamina;
@@ -350,10 +384,118 @@ class GameStateClass {
     const allergen = this.allergy.checkItemExposure(itemId);
     if (allergen) {
       const react = this.triggerAllergicReaction(allergen.id);
-      return { used: true, allergicTo: allergen.id, cavityDeveloped, died: react.died };
+      return {
+        used: true,
+        allergicTo: allergen.id,
+        cavityDeveloped,
+        bandagedCount: result.bandagedCount ?? 0,
+        died: react.died,
+      };
     }
     EventBus.emit('state:changed');
-    return { used: true, cavityDeveloped, died: false };
+    return {
+      used: true,
+      cavityDeveloped,
+      bandagedCount: result.bandagedCount ?? 0,
+      died: false,
+    };
+  }
+
+  hasBandageItem(): boolean {
+    return (
+      this.inventory.hasItem('compression_wrap', 1) ||
+      this.inventory.hasItem('bandage', 1) ||
+      this.inventory.hasItem('medkit', 1)
+    );
+  }
+
+  bandageTarget(target?: BandageTarget): {
+    applied: boolean;
+    itemUsed?: string;
+    bandagedCount?: number;
+    allergicTo?: AllergenId;
+    died?: boolean;
+  } {
+    // Check that there is an active bleeding target matching the request
+    const hasMatchingBleed =
+      target?.kind === 'injury'
+        ? this.injuries.some((i) => i.id === target.id && i.bleedState === 'bleeding')
+        : target?.kind === 'limb'
+          ? this.limbBleeds.some((lb) => lb.part === target.part && lb.bleedState === 'bleeding')
+          : this.health.getActiveBleedCount(this.injuries, this.limbBleeds) > 0;
+
+    if (!hasMatchingBleed) return { applied: false };
+
+    // Prefer latex-free compression_wrap when player is allergic to bandage (latex)
+    const allergicToBandage = Boolean(this.allergy.checkItemExposure('bandage'));
+    const preferredOrder = allergicToBandage
+      ? ['compression_wrap', 'medkit', 'bandage']
+      : ['bandage', 'compression_wrap', 'medkit'];
+
+    const itemId = preferredOrder.find((id) => this.inventory.hasItem(id, 1));
+    if (!itemId) return { applied: false };
+
+    const def = getItemDef(itemId);
+    if (!def) return { applied: false };
+
+    let bandagedCount = 0;
+    if (def.staunchAllBleeds) {
+      bandagedCount = this.health.bandageAll(this.injuries, this.limbBleeds);
+    } else {
+      const res = this.health.bandageOne(this.injuries, this.limbBleeds, target);
+      bandagedCount = res.bandaged ? 1 : 0;
+    }
+
+    if (bandagedCount === 0) return { applied: false };
+
+    if (def.healHp) {
+      this.hp = Math.min(this.maxHp, this.hp + def.healHp);
+    }
+    this.inventory.removeItem(itemId, 1);
+
+    const allergen = this.allergy.checkItemExposure(itemId);
+    if (allergen) {
+      const react = this.triggerAllergicReaction(allergen.id);
+      return {
+        applied: true,
+        itemUsed: itemId,
+        bandagedCount,
+        allergicTo: allergen.id,
+        died: react.died,
+      };
+    }
+
+    EventBus.emit('state:changed');
+    return {
+      applied: true,
+      itemUsed: itemId,
+      bandagedCount,
+      died: false,
+    };
+  }
+
+  tickFieldHealth(dt: number, isMoving: boolean): {
+    died: boolean;
+    newlyScarredInjuries: InjuryInstance[];
+    newlyScarredLimbs: LimbPart[];
+    bloodLost: number;
+  } {
+    const res = this.health.tick({
+      dt,
+      hp: this.hp,
+      maxHp: this.maxHp,
+      injuries: this.injuries,
+      limbBleeds: this.limbBleeds,
+      isMoving,
+      inBaseCamp: this.currentZone === 'base_camp',
+    });
+    this.hp = res.nextHp;
+    return {
+      died: this.isBloodLossFatal(),
+      newlyScarredInjuries: res.newlyScarredInjuries,
+      newlyScarredLimbs: res.newlyScarredLimbs,
+      bloodLost: res.bloodLost,
+    };
   }
 
   equipItem(itemId: string): { equipped: boolean; allergicTo?: AllergenId; died?: boolean } {
@@ -424,6 +566,7 @@ class GameStateClass {
 
     this.credits -= offer.credits;
     this.permanentLosses.lostLimbs = this.permanentLosses.lostLimbs.filter((l) => l !== part);
+    this.limbBleeds = this.limbBleeds.filter((lb) => lb.part !== part);
     this.prostheticLimbs.push(part);
     EventBus.emit('state:changed');
     return true;
@@ -439,6 +582,9 @@ class GameStateClass {
     this.permanentLosses.lostLimbs = this.permanentLosses.lostLimbs.filter(
       (l) => l !== 'left_leg' && l !== 'right_leg',
     );
+    this.limbBleeds = this.limbBleeds.filter(
+      (lb) => lb.part !== 'left_leg' && lb.part !== 'right_leg',
+    );
     if (!this.prostheticLimbs.includes('left_leg')) this.prostheticLimbs.push('left_leg');
     if (!this.prostheticLimbs.includes('right_leg')) this.prostheticLimbs.push('right_leg');
     EventBus.emit('state:changed');
@@ -450,7 +596,11 @@ class GameStateClass {
 
     // Always restore completion HP/stamina only when surgery finished normally
     if (!result.aborted) {
-      this.hp = Math.min(this.maxHp, this.hp + result.hpRestored);
+      if (result.lostLimbs.length > 0) {
+        this.hp = Math.min(this.maxHp, Math.max(76, this.hp + result.hpRestored));
+      } else {
+        this.hp = Math.min(this.maxHp, this.hp + result.hpRestored);
+      }
       this.stamina = Math.min(this.maxStamina, this.stamina + result.staminaRestored);
     }
 
@@ -464,6 +614,9 @@ class GameStateClass {
     for (const limb of result.lostLimbs) {
       if (!this.permanentLosses.lostLimbs.includes(limb)) {
         this.permanentLosses.lostLimbs.push(limb);
+        if (!this.limbBleeds.some((lb) => lb.part === limb)) {
+          this.limbBleeds.push(this.health.createLimbBleed(limb));
+        }
       }
     }
 
@@ -480,6 +633,7 @@ class GameStateClass {
         : undefined;
       if (existing) {
         existing.type = 'limb_infection';
+        this.health.attachInjuryBleed(existing);
       } else if (
         !this.injuries.some(
           (i) => i.type === 'limb_infection' && i.bodyZoneKey === inf.zoneKey,
@@ -574,6 +728,10 @@ class GameStateClass {
       credits: this.credits,
       toolTier: this.party.getToolTier(),
       injuries: this.injuries.map((i) => ({ ...i })),
+      limbBleeds: this.limbBleeds.map((lb) => ({ ...lb })),
+      totalBleedRatePerSec: this.health.getTotalBleedRate(this.injuries, this.limbBleeds, false),
+      activeBleedCount: this.health.getActiveBleedCount(this.injuries, this.limbBleeds),
+      isBleeding: this.health.getActiveBleedCount(this.injuries, this.limbBleeds) > 0,
       permanentLosses: {
         lostEyes: [...this.permanentLosses.lostEyes],
         lostTeeth: this.permanentLosses.lostTeeth,

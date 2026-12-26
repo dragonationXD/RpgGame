@@ -48,6 +48,7 @@ export const NPCS: NpcDefinition[] = [
     sellMultiplier: 1.0,
     shopOffers: [
       { itemId: 'bandage', price: 20 },
+      { itemId: 'compression_wrap', price: 24 },
       { itemId: 'ration_bar', price: 16 },
       { itemId: 'energy_tonic', price: 32 },
       { itemId: 'medkit', price: 48 },
