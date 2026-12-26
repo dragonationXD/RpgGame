@@ -352,11 +352,14 @@ export type ModalState =
   | { type: 'npc'; npcId: string }
   | { type: 'person'; personId: string }
   | { type: 'clue'; personId: string; alreadyDiscovered: boolean }
-  | { type: 'victory' };
+  | { type: 'victory' }
+  | { type: 'blood_death'; bloodPercent: number };
 
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
+  bloodPercent: number;
+  isDeadByBloodLoss: boolean;
   stamina: number;
   maxStamina: number;
   credits: number;

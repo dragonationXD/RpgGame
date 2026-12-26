@@ -1,5 +1,9 @@
 import { EventBus } from '../core/EventBus';
-import { CAVITY_SUGAR_THRESHOLD, GameState } from '../core/GameState';
+import {
+  CAVITY_SUGAR_THRESHOLD,
+  FATAL_BLOOD_THRESHOLD_PCT,
+  GameState,
+} from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type { GameStateSnapshot, InjuryInstance } from '../core/types';
 import { getAllergenDef } from '../data/allergies';
@@ -336,7 +340,8 @@ export class MedicalSheetModal {
       GameState.party.getInjuryRiskMultiplier(snap.equipped) * 100,
     );
 
-    const hpPct = Math.round((snap.hp / snap.maxHp) * 100);
+    const bloodPct = snap.bloodPercent;
+    const bloodCritical = bloodPct <= FATAL_BLOOD_THRESHOLD_PCT + 10;
     const stPct = Math.round((snap.stamina / snap.maxStamina) * 100);
     const sugarPct = Math.min(
       100,
@@ -520,6 +525,7 @@ export class MedicalSheetModal {
 
                 <div class="card profile-notes-card">
                   <div class="section-label" style="margin-top:0">${t('profile.clinicalNotesHeader')}</div>
+                  <div class="card-meta blood-note">🩸 ${t('sheet.bloodFatalNote', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</div>
                   <div class="card-meta">${t('sheet.visionPenaltyNote')}</div>
                   <div class="card-meta">${t('sheet.blindnessNote')}</div>
                   <div class="card-meta">${t('sheet.limbPenaltyNote')}</div>
@@ -556,12 +562,15 @@ export class MedicalSheetModal {
 
                   <div class="stat-row">
                     <div class="stat-label">
-                      <span>${t('ui.hp')}</span>
-                      <span>${snap.hp} / ${snap.maxHp}</span>
+                      <span>🩸 ${t('ui.hp')}</span>
+                      <span>${bloodPct}% · <span class="blood-fatal-tag">${t('ui.bloodFatalTag', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</span></span>
                     </div>
-                    <div class="stat-bar-track">
-                      <div class="stat-bar-fill hp" style="width:${hpPct}%"></div>
+                    <div class="stat-bar-track blood-track">
+                      <div class="blood-danger-zone" style="width:${FATAL_BLOOD_THRESHOLD_PCT}%"></div>
+                      <div class="stat-bar-fill blood ${bloodCritical ? 'critical' : ''}" style="width:${bloodPct}%"></div>
+                      <div class="blood-threshold-mark" style="left:${FATAL_BLOOD_THRESHOLD_PCT}%"></div>
                     </div>
+                    <div class="blood-fatal-callout">${t('status.bloodWarning', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</div>
                   </div>
 
                   <div class="stat-row">

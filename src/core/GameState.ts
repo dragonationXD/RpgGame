@@ -53,6 +53,7 @@ const FACE_EYE_ZONES: Array<{ zoneKey: string; part: EyeSide }> = [
 const MAX_BODY_INJURIES = 4;
 const MAX_FACE_INJURIES = 4;
 export const CAVITY_SUGAR_THRESHOLD = 6;
+export const FATAL_BLOOD_THRESHOLD_PCT = 58;
 
 class GameStateClass {
   hp = 100;
@@ -191,13 +192,21 @@ class GameStateClass {
     return injury;
   }
 
+  getBloodPercent(): number {
+    return Math.max(0, Math.min(100, Math.round((this.hp / this.maxHp) * 100)));
+  }
+
+  isBloodLossFatal(): boolean {
+    return this.getBloodPercent() <= FATAL_BLOOD_THRESHOLD_PCT;
+  }
+
   triggerAllergicReaction(allergenId: AllergenId): {
     triggered: boolean;
     damage: number;
     staminaLoss: number;
     bodyInjury: InjuryInstance | null;
     faceInjury: InjuryInstance | null;
-    emergencyExtract: boolean;
+    died: boolean;
   } {
     const def = this.allergy.checkPatchExposure(allergenId);
     if (!def) {
@@ -207,7 +216,7 @@ class GameStateClass {
         staminaLoss: 0,
         bodyInjury: null,
         faceInjury: null,
-        emergencyExtract: false,
+        died: false,
       };
     }
 
@@ -230,15 +239,7 @@ class GameStateClass {
       this.injuries.push(faceInjury);
     }
 
-    const emergencyExtract = this.hp <= 0;
-    if (emergencyExtract) {
-      this.hp = 30;
-      this.stamina = Math.min(this.maxStamina, 50);
-      const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
-      this.playerX = spawn.x;
-      this.playerY = spawn.y;
-      this.currentZone = 'base_camp';
-    }
+    const died = this.isBloodLossFatal();
 
     EventBus.emit('state:changed');
     return {
@@ -247,7 +248,7 @@ class GameStateClass {
       staminaLoss: def.staminaLoss,
       bodyInjury,
       faceInjury,
-      emergencyExtract,
+      died,
     };
   }
 
@@ -288,7 +289,7 @@ class GameStateClass {
     return Math.max(0.75, 1 + lostArms * 0.45 - metalArms * 0.08);
   }
 
-  damagePlayer(amount: number, injuryType?: InjuryType): { emergencyExtract: boolean; injury: InjuryInstance | null } {
+  damagePlayer(amount: number, injuryType?: InjuryType): { died: boolean; injury: InjuryInstance | null } {
     this.hp = Math.max(0, this.hp - amount);
     let added: InjuryInstance | null = null;
     if (injuryType) {
@@ -301,18 +302,10 @@ class GameStateClass {
       }
     }
 
-    const emergencyExtract = this.hp <= 0;
-    if (emergencyExtract) {
-      this.hp = 30;
-      this.stamina = Math.min(this.maxStamina, 50);
-      const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
-      this.playerX = spawn.x;
-      this.playerY = spawn.y;
-      this.currentZone = 'base_camp';
-    }
+    const died = this.isBloodLossFatal();
 
     EventBus.emit('state:changed');
-    return { emergencyExtract, injury: added };
+    return { died, injury: added };
   }
 
   restoreStaminaPassive(amount: number): void {
@@ -325,7 +318,7 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
-  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId; cavityDeveloped?: boolean } {
+  useItem(itemId: string): { used: boolean; allergicTo?: AllergenId; cavityDeveloped?: boolean; died?: boolean } {
     const def = getItemDef(itemId);
     const stats = {
       hp: this.hp,
@@ -356,25 +349,25 @@ class GameStateClass {
 
     const allergen = this.allergy.checkItemExposure(itemId);
     if (allergen) {
-      this.triggerAllergicReaction(allergen.id);
-      return { used: true, allergicTo: allergen.id, cavityDeveloped };
+      const react = this.triggerAllergicReaction(allergen.id);
+      return { used: true, allergicTo: allergen.id, cavityDeveloped, died: react.died };
     }
     EventBus.emit('state:changed');
-    return { used: true, cavityDeveloped };
+    return { used: true, cavityDeveloped, died: false };
   }
 
-  equipItem(itemId: string): { equipped: boolean; allergicTo?: AllergenId } {
+  equipItem(itemId: string): { equipped: boolean; allergicTo?: AllergenId; died?: boolean } {
     const result = this.inventory.equipItem(itemId, this.equipped);
     if (!result.equipped) return { equipped: false };
     this.maxStamina = this.party.getMaxStamina(this.equipped);
     this.stamina = Math.min(this.maxStamina, this.stamina + 15);
     const allergen = this.allergy.checkItemExposure(itemId);
     if (allergen) {
-      this.triggerAllergicReaction(allergen.id);
-      return { equipped: true, allergicTo: allergen.id };
+      const react = this.triggerAllergicReaction(allergen.id);
+      return { equipped: true, allergicTo: allergen.id, died: react.died };
     }
     EventBus.emit('state:changed');
-    return { equipped: true };
+    return { equipped: true, died: false };
   }
 
   buyItem(itemId: string, price: number): boolean {
@@ -506,12 +499,12 @@ class GameStateClass {
     EventBus.emit('state:changed');
   }
 
-  applyCombatResult(result: CombatResult): { emergencyExtract: boolean } {
+  applyCombatResult(result: CombatResult): { died: boolean } {
     this.inCombat = false;
 
     if (result.mode !== 'rpg') {
       EventBus.emit('state:changed');
-      return { emergencyExtract: false };
+      return { died: false };
     }
 
     // Persist items consumed during the strategic battle
@@ -526,34 +519,31 @@ class GameStateClass {
         this.inventory.addItem(item.itemId, item.quantity);
       }
       this.hp = Math.max(
-        20,
-        Math.min(this.maxHp, Math.round(this.maxHp * Math.max(0.25, result.playerHpRatio))),
+        0,
+        Math.min(this.maxHp, Math.round(this.maxHp * result.playerHpRatio)),
       );
       for (const inj of result.injuriesSustained) {
         this.addInjury(inj, 1);
       }
+      const died = this.isBloodLossFatal();
       EventBus.emit('state:changed');
-      return { emergencyExtract: false };
+      return { died };
     }
 
     if (result.fled) {
-      this.hp = Math.max(15, this.hp - 12);
+      this.hp = Math.max(0, this.hp - 12);
       this.stamina = Math.max(0, this.stamina - 15);
+      const died = this.isBloodLossFatal();
       EventBus.emit('state:changed');
-      return { emergencyExtract: false };
+      return { died };
     }
 
-    // Knocked out in combat -> emergency extraction back to Base Camp
+    // Knocked out in combat -> critical blood loss (fatal <= 58%)
     this.addInjury('bruise', 1);
     this.addInjury('contusion', 1);
-    this.hp = 30;
-    this.stamina = Math.min(this.maxStamina, 50);
-    const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
-    this.playerX = spawn.x;
-    this.playerY = spawn.y;
-    this.currentZone = 'base_camp';
+    this.hp = Math.min(this.hp, FATAL_BLOOD_THRESHOLD_PCT);
     EventBus.emit('state:changed');
-    return { emergencyExtract: true };
+    return { died: true };
   }
 
   shouldShowMedicalSheetIntroOnce(): boolean {
@@ -577,6 +567,8 @@ class GameStateClass {
     return {
       hp: Math.round(this.hp),
       maxHp: this.maxHp,
+      bloodPercent: this.getBloodPercent(),
+      isDeadByBloodLoss: this.isBloodLossFatal(),
       stamina: Math.round(this.stamina),
       maxStamina: this.maxStamina,
       credits: this.credits,

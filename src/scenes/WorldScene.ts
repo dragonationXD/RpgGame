@@ -703,12 +703,16 @@ export class WorldScene extends Phaser.Scene {
 
     this.unsubs.push(
       EventBus.on('combat:complete', (result) => {
-        const { emergencyExtract } = GameState.applyCombatResult(result);
+        const { died } = GameState.applyCombatResult(result);
         this.combatCooldownUntil = this.time.now + 2600;
         this.modalBlocked = false;
         this.scene.resume('WorldScene');
 
         const fighterName = t(getFighterDef(result.enemyId).nameKey);
+        if (died) {
+          this.handleBloodLossDeath();
+          return;
+        }
         if (result.won) {
           const idx = this.enemySprites.findIndex((e) => e.def.id === result.enemyId);
           if (idx >= 0) {
@@ -728,13 +732,6 @@ export class WorldScene extends Phaser.Scene {
             }),
             kind: 'success',
             durationMs: 4400,
-          });
-        } else if (emergencyExtract) {
-          this.player.setPosition(GameState.playerX, GameState.playerY);
-          EventBus.emit('toast:show', {
-            message: t('toast.combatDefeat', { name: fighterName }),
-            kind: 'error',
-            durationMs: 4600,
           });
         } else if (result.fled) {
           EventBus.emit('toast:show', {
@@ -938,13 +935,8 @@ export class WorldScene extends Phaser.Scene {
           this.time.delayedCall(500, () => this.player.clearTint());
           this.cameras.main.shake(170, 0.008);
           this.cameras.main.flash(180, 190, 60, 190);
-          if (res.emergencyExtract) {
-            this.player.setPosition(GameState.playerX, GameState.playerY);
-            EventBus.emit('toast:show', {
-              message: t('toast.emergencyExtract'),
-              kind: 'error',
-              durationMs: 4200,
-            });
+          if (res.died) {
+            this.handleBloodLossDeath();
           } else {
             EventBus.emit('toast:show', {
               message: t('toast.allergicReaction', {
@@ -964,18 +956,25 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private handleBloodLossDeath(): void {
+    const bloodPercent = GameState.getBloodPercent();
+    SoundManager.flatline();
+    this.cameras.main.flash(320, 180, 18, 18);
+    EventBus.emit('toast:show', {
+      message: t('toast.bloodDeath', { pct: bloodPercent }),
+      kind: 'error',
+      durationMs: 4800,
+    });
+    EventBus.emit('modal:open', { type: 'blood_death', bloodPercent });
+  }
+
   private applyHazardHit(def: HazardDef): void {
     SoundManager.injury();
     this.cameras.main.shake(180, 0.008);
     this.cameras.main.flash(140, 180, 40, 40);
     const res = GameState.damagePlayer(def.damage, def.injuryType);
-    if (res.emergencyExtract) {
-      this.player.setPosition(GameState.playerX, GameState.playerY);
-      EventBus.emit('toast:show', {
-        message: t('toast.emergencyExtract'),
-        kind: 'error',
-        durationMs: 4200,
-      });
+    if (res.died) {
+      this.handleBloodLossDeath();
     } else {
       EventBus.emit('toast:show', {
         message: t('toast.hazardHit', {
@@ -1157,9 +1156,6 @@ export class WorldScene extends Phaser.Scene {
         this.player.setTint(0xff9ad5);
         this.time.delayedCall(500, () => this.player.clearTint());
         this.cameras.main.flash(160, 190, 60, 190);
-        if (react.emergencyExtract) {
-          this.player.setPosition(GameState.playerX, GameState.playerY);
-        }
         EventBus.emit('toast:show', {
           message: t('toast.allergicItemReaction', {
             item: itemDef ? t(itemDef.nameKey) : pk.def.itemId,
@@ -1171,6 +1167,9 @@ export class WorldScene extends Phaser.Scene {
           kind: 'error',
           durationMs: 4500,
         });
+        if (react.died) {
+          this.handleBloodLossDeath();
+        }
       }
       EventBus.emit('state:changed');
       return;

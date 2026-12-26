@@ -7,7 +7,7 @@ Guide for AI coding agents and human contributors working on this Phaser v4.3.0 
 - **Engine**: **Phaser v4.3.0** (pinned exact in `package.json`)
 - **Stack**: TypeScript 5.8 (strict), Vite 6, Vitest 3, HTML/CSS DOM overlay UI
 - **Genre**: Top-down search-and-rescue expedition RPG
-- **Core Premise**: Lead a **5-person squad** (Player as Physical Labor Specialist, Mechanic, Investigator, Supply Merchant, Salvage & Intel Merchant) to locate **5 missing people** who may be **alive or deceased**. Visit **Dr. Clara Morales** at Base Camp to treat injuries in an interactive **Doctor POV healing minigame**.
+- **Core Premise**: Lead a **5-person squad** (Player as Physical Labor Specialist, Mechanic, Investigator, Supply Merchant, Salvage & Intel Merchant) to locate **5 missing people** who may be **alive or deceased**. Visit **Dr. Clara Morales** at Base Camp to treat injuries in an interactive **Doctor POV healing minigame**. Health is tracked as **Blood Volume (%)**; dropping to **58% or lower** is fatal.
 
 ## 2. Language Policy (MANDATORY)
 - **Code**: ALL source code, filenames, types, variables, function names, comments, commit messages, and tests MUST be written in **English**.

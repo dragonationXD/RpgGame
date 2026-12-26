@@ -1,5 +1,5 @@
 import { EventBus } from '../core/EventBus';
-import { GameState } from '../core/GameState';
+import { FATAL_BLOOD_THRESHOLD_PCT, GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import type { LimbPart, NpcDefinition } from '../core/types';
 import { getAllergenDef } from '../data/allergies';
@@ -50,10 +50,10 @@ export class DialogueModal {
       snap.injuries.length > 0
         ? t('npc.doctor.statusInjured', {
             count: snap.injuries.length,
-            hp: snap.hp,
+            hp: snap.bloodPercent,
             maxHp: snap.maxHp,
           })
-        : t('npc.doctor.statusHealthy', { hp: snap.hp, maxHp: snap.maxHp });
+        : t('npc.doctor.statusHealthy', { hp: snap.bloodPercent, maxHp: snap.maxHp });
 
     const chips = snap.injuries
       .map((i) => `<span class="chip chip-injury">${t(`injury.${i.type}`)} (${t(i.bodyZoneKey)})</span>`)
@@ -604,6 +604,38 @@ export class DialogueModal {
       </div>
     `;
     this.bindCommonClose(container);
+    container.querySelector('[data-restart]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:close');
+      EventBus.emit('game:restart');
+    });
+  }
+
+  renderBloodDeath(container: HTMLElement, bloodPercent: number): void {
+    container.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-panel blood-death-panel" style="width:min(540px,94vw)">
+          <div class="modal-header" style="background:rgba(76,12,12,0.92);border-bottom-color:rgba(239,68,68,0.5)">
+            <div class="modal-title-group">
+              <h2 style="color:#fca5a5">${t('death.blood.title')}</h2>
+              <div class="modal-subtitle" style="color:#f87171">${t('death.blood.subtitle')}</div>
+            </div>
+          </div>
+          <div class="modal-body">
+            <div class="blood-death-banner">
+              <div class="blood-death-pct">🩸 ${bloodPercent}%</div>
+              <div class="blood-death-level">${t('death.blood.levelLabel', { pct: bloodPercent, limit: FATAL_BLOOD_THRESHOLD_PCT })}</div>
+            </div>
+            <div class="dialogue-quote deceased" style="border-left-color:#ef4444">
+              ${t('death.blood.detail', { pct: bloodPercent, limit: FATAL_BLOOD_THRESHOLD_PCT })}
+            </div>
+            <div class="card-actions" style="justify-content:center;margin-top:16px">
+              <button class="btn btn-danger" style="padding:10px 22px;font-size:13px" data-restart>${t('ui.restart')}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
     container.querySelector('[data-restart]')?.addEventListener('click', () => {
       SoundManager.uiClick();
       EventBus.emit('modal:close');

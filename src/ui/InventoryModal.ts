@@ -128,6 +128,17 @@ export class InventoryModal {
               kind: 'error',
               durationMs: 4400,
             });
+            if (res.died) {
+              const bloodPercent = GameState.getBloodPercent();
+              SoundManager.flatline();
+              EventBus.emit('toast:show', {
+                message: t('toast.bloodDeath', { pct: bloodPercent }),
+                kind: 'error',
+                durationMs: 4800,
+              });
+              EventBus.emit('modal:open', { type: 'blood_death', bloodPercent });
+              return;
+            }
           }
           this.render(container);
         }
@@ -159,6 +170,17 @@ export class InventoryModal {
               kind: 'error',
               durationMs: 4400,
             });
+            if (res.died) {
+              const bloodPercent = GameState.getBloodPercent();
+              SoundManager.flatline();
+              EventBus.emit('toast:show', {
+                message: t('toast.bloodDeath', { pct: bloodPercent }),
+                kind: 'error',
+                durationMs: 4800,
+              });
+              EventBus.emit('modal:open', { type: 'blood_death', bloodPercent });
+              return;
+            }
           }
           this.render(container);
         }

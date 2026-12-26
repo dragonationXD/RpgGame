@@ -1259,3 +1259,108 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Blood Volume Bar & 58% Fatal Threshold */
+.blood-track {
+  position: relative;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.blood-danger-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px 0 0 999px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(220, 38, 38, 0.22),
+    rgba(220, 38, 38, 0.22) 4px,
+    rgba(120, 12, 12, 0.22) 4px,
+    rgba(120, 12, 12, 0.22) 8px
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stat-bar-fill.blood {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(90deg, #8b1111 0%, #c81e1e 60%, #ef4444 100%);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+}
+
+.stat-bar-fill.blood.critical {
+  animation: bloodPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes bloodPulse {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.38);
+  }
+}
+
+.blood-threshold-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #ffd166;
+  box-shadow: 0 0 6px rgba(255, 209, 102, 0.95);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.blood-fatal-tag {
+  color: #ff8e8e;
+  font-weight: 800;
+}
+
+.blood-fatal-callout {
+  margin-top: 6px;
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffb4b4;
+  text-align: center;
+}
+
+.card-meta.blood-note {
+  color: #ff8a8a;
+  font-weight: 800;
+}
+
+.blood-death-panel {
+  border-color: rgba(239, 68, 68, 0.8);
+  box-shadow: 0 0 50px rgba(185, 28, 28, 0.45), var(--shadow-lg);
+}
+
+.blood-death-banner {
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.85), rgba(69, 10, 10, 0.92));
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.blood-death-pct {
+  font-size: 36px;
+  font-weight: 900;
+  color: #fca5a5;
+  letter-spacing: 0.04em;
+}
+
+.blood-death-level {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fecaca;
+}

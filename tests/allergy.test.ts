@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameState } from '../src/core/GameState';
+import { FATAL_BLOOD_THRESHOLD_PCT, GameState } from '../src/core/GameState';
 import { ALLERGEN_IDS, ALLERGENS } from '../src/data/allergies';
 import { AllergySystem, DEFAULT_ALLERGY_COUNT } from '../src/systems/AllergySystem';
 
@@ -101,5 +101,43 @@ describe('AllergySystem & whole-body allergic reactions', () => {
     expect(react.faceInjury?.type).toBe('conjunctivitis');
     expect(react.faceInjury?.region).toBe('face');
     expect(GameState.getConjunctivitisCount()).toBe(1);
+  });
+
+  it('kills Exek when blood volume drops to 58% or lower', () => {
+    expect(FATAL_BLOOD_THRESHOLD_PCT).toBe(58);
+    GameState.resetNewGame(false, () => 0.1);
+    GameState.allergy.setProfile({
+      patientName: 'Exek',
+      bloodType: 'O+',
+      allergies: ['wasp_venom'],
+    });
+
+    // Dropping to 59% blood is still alive
+    const nearFatal = GameState.damagePlayer(41);
+    expect(nearFatal.died).toBe(false);
+    expect(GameState.getBloodPercent()).toBe(59);
+    expect(GameState.isBloodLossFatal()).toBe(false);
+    expect(GameState.getSnapshot().isDeadByBloodLoss).toBe(false);
+
+    // Reaching exactly 58% blood is fatal
+    const exactFatal = GameState.damagePlayer(1);
+    expect(exactFatal.died).toBe(true);
+    expect(GameState.getBloodPercent()).toBe(58);
+    expect(GameState.isBloodLossFatal()).toBe(true);
+    expect(GameState.getSnapshot().bloodPercent).toBe(58);
+    expect(GameState.getSnapshot().isDeadByBloodLoss).toBe(true);
+
+    // Allergic reactions crossing <= 58% also return died: true
+    GameState.resetNewGame(false, () => 0.1);
+    GameState.allergy.setProfile({
+      patientName: 'Exek',
+      bloodType: 'O+',
+      allergies: ['wasp_venom'], // 16 damage each
+    });
+    expect(GameState.triggerAllergicReaction('wasp_venom').died).toBe(false); // 84%
+    expect(GameState.triggerAllergicReaction('wasp_venom').died).toBe(false); // 68%
+    const lethalReaction = GameState.triggerAllergicReaction('wasp_venom'); // 52%
+    expect(lethalReaction.died).toBe(true);
+    expect(GameState.getBloodPercent()).toBe(52);
   });
 });

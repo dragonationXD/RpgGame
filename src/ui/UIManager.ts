@@ -183,6 +183,9 @@ export class UIManager {
       case 'victory':
         this.dialogueModal.renderVictory(this.modalHost);
         break;
+      case 'blood_death':
+        this.dialogueModal.renderBloodDeath(this.modalHost, this.currentModal.bloodPercent);
+        break;
     }
   }
 
@@ -193,6 +196,15 @@ export class UIManager {
       if (event.repeat) return;
 
       const key = event.key.toLowerCase();
+
+      if (this.currentModal.type === 'blood_death') {
+        if (key === 'l') {
+          event.preventDefault();
+          SoundManager.uiClick();
+          I18nManager.toggleLocale();
+        }
+        return;
+      }
 
       if (key === 'escape') {
         if (this.isAnyModalOpen()) {

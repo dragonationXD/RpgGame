@@ -28,7 +28,8 @@ export const en = {
   'ui.owned': 'Owned: {count}',
   'ui.credits': '{amount} cr',
   'ui.none': 'None',
-  'ui.hp': 'Health',
+  'ui.hp': 'Blood',
+  'ui.bloodFatalTag': 'Fatal ≤{pct}%',
   'ui.stamina': 'Stamina',
   'ui.toolTier': 'Tool Tier {tier}',
   'ui.casesResolved': 'Cases {done}/{total}',
@@ -70,7 +71,7 @@ export const en = {
   'toast.lowStamina': 'Too exhausted! Rest or use a ration.',
   'toast.toolTooLow': 'Your tool is too weak. Visit Elena Vance (Mechanic) to upgrade.',
   'toast.laborInjury': 'Work accident! You suffered: {injury}.',
-  'toast.hazardHit': 'Hazard hit! -{damage} HP ({injury}).',
+  'toast.hazardHit': 'Hazard hit! -{damage}% Blood ({injury}).',
   'toast.emergencyExtract': 'You collapsed! The squad hauled you back to Base Camp.',
   'toast.usedItem': 'Used {item}.',
   'toast.equippedItem': 'Equipped {item}.',
@@ -84,14 +85,15 @@ export const en = {
   'toast.clueRepeat': 'Already examined. Return to Marcus Cole for review.',
   'toast.personRescued': 'ALIVE: {name} rescued! +{credits} cr',
   'toast.personRecovered': 'DECEASED: {name}\'s remains documented & recovered. +{credits} cr',
-  'toast.healedComplete': 'Treatment complete ({grade}): +{hp} HP, {cured} injuries cured.',
-  'toast.healedWithLosses': 'Surgery finished ({grade}): +{hp} HP, permanent losses: {losses}.',
+  'toast.healedComplete': 'Treatment complete ({grade}): +{hp}% Blood, {cured} injuries cured.',
+  'toast.healedWithLosses': 'Surgery finished ({grade}): +{hp}% Blood, permanent losses: {losses}.',
   'toast.healedAborted': 'Surgery ended early. Current patient state was saved.',
   'toast.abortedWithLosses': 'Exited surgery — permanent losses saved: {losses}.',
   'toast.healedFailed': 'Patient destabilized! Dr. Morales stabilized you with emergency aid.',
   'toast.allCasesResolved': 'All 5 missing persons resolved! Talk to Marcus Cole or check the report.',
-  'toast.allergicReaction': 'WHOLE-BODY ALLERGIC REACTION ({allergen})! -{damage} HP, -{stamina} ST ({body} + {face}).',
-  'toast.allergicItemReaction': 'ALLERGY TRIGGER: {item} contains {allergen}! -{damage} HP ({body} + {face}).',
+  'toast.allergicReaction': 'WHOLE-BODY ALLERGIC REACTION ({allergen})! -{damage}% Blood, -{stamina} ST ({body} + {face}).',
+  'toast.allergicItemReaction': 'ALLERGY TRIGGER: {item} contains {allergen}! -{damage}% Blood ({body} + {face}).',
+  'toast.bloodDeath': 'CRITICAL BLOOD LOSS ({pct}%): Exek did not survive.',
   'toast.sugarCavity': 'Too many sweets! You developed a tooth cavity.',
   'toast.surgeryDeath': 'Exek did not survive the surgical error. Starting a new expedition.',
 
@@ -165,6 +167,7 @@ export const en = {
   'sheet.visionPenaltyNote': 'Conjunctivitis causes blurred vision; losing an eye darkens that side.',
   'sheet.blindnessNote': 'Losing both eyes leaves you completely blind in the field.',
   'sheet.sugarNote': 'Eating too many sweets (sugar) causes tooth cavities.',
+  'sheet.bloodFatalNote': 'CRITICAL: Exek will die if blood volume drops to {pct}% or lower.',
   'sheet.confirmBtn': 'Understood — Enter Valley',
 
   // Player Profile (Exek)
@@ -206,6 +209,14 @@ export const en = {
   'status.visionNormal': 'Clear',
   'status.visionPartial': 'One Eye Lost',
   'status.creditsLabel': 'Credits',
+  'status.bloodWarning': '⚠ Dies at {pct}% blood or lower',
+
+  // Blood Loss Death Modal
+  'death.blood.title': 'EXEK DECEASED',
+  'death.blood.subtitle': 'Critical Blood Loss — Flatline',
+  'death.blood.detail':
+    'Exek\'s blood volume dropped to {pct}%, reaching the fatal {limit}% threshold. Without enough blood to sustain vital organs, Exek did not survive the expedition.',
+  'death.blood.levelLabel': 'Final Blood Level: {pct}% (Fatal ≤{limit}%)',
 
   'allergen.cat.environmental': 'Environmental',
   'allergen.cat.food': 'Food & Drink',
@@ -298,17 +309,17 @@ export const en = {
 
   // Items
   'item.bandage.name': 'Field Bandage',
-  'item.bandage.desc': 'Restores +20 HP in the field. Cannot remove deep shrapnel.',
+  'item.bandage.desc': 'Restores +20% Blood in the field. Cannot remove deep shrapnel.',
   'item.ration_bar.name': 'Ration Bar',
   'item.ration_bar.desc': 'Dense expedition meal. Restores +35 Stamina.',
   'item.energy_tonic.name': 'Energy Tonic',
   'item.energy_tonic.desc': 'Electrolyte ampoule. Restores +65 Stamina.',
   'item.medkit.name': 'Trauma Medkit',
-  'item.medkit.desc': 'Restores +45 HP and eases 1 burn or contusion.',
+  'item.medkit.desc': 'Restores +45% Blood and eases 1 burn or contusion.',
   'item.sweet_candy.name': 'Honey Drops',
-  'item.sweet_candy.desc': 'Sweet candy (+25 ST, +5 HP). High sugar may cause cavities.',
+  'item.sweet_candy.desc': 'Sweet candy (+25 ST, +5% Blood). High sugar may cause cavities.',
   'item.chocolate_bar.name': 'Chocolate Bar',
-  'item.chocolate_bar.desc': 'Rich sweet snack (+45 ST, +8 HP). Very sugary — risks cavities.',
+  'item.chocolate_bar.desc': 'Rich sweet snack (+45 ST, +8% Blood). Very sugary — risks cavities.',
   'item.energy_soda.name': 'Sugary Soda',
   'item.energy_soda.desc': 'Sweet fizzy drink (+55 ST). Very sugary — risks cavities.',
   'item.scrap_metal.name': 'Scrap Metal',
@@ -343,8 +354,8 @@ export const en = {
   // NPC Dialogues
   'npc.doctor.greeting':
     'Hold still, Exek. Let me check those injuries. Step onto the table and I will guide the treatment from my perspective.',
-  'npc.doctor.statusInjured': 'Active injuries detected: {count}. Health: {hp}/{maxHp}.',
-  'npc.doctor.statusHealthy': 'You look stable ({hp}/{maxHp} HP). We can still run a preventive field checkup.',
+  'npc.doctor.statusInjured': 'Active injuries detected: {count}. Blood: {hp}% (Fatal ≤58%).',
+  'npc.doctor.statusHealthy': 'You look stable ({hp}% Blood, Fatal ≤58%). We can still run a preventive field checkup.',
   'npc.doctor.startBtn': 'Enter Clinic (Doctor POV Minigame)',
   'npc.mechanic.greeting':
     'If you are moving concrete and fallen steel, your crowbar needs more bite. Bring me scrap and battery cells.',
@@ -509,7 +520,7 @@ export const en = {
   'doctor.result.noLosses': 'No permanent losses.',
   'doctor.result.restartBtn': 'Start New Expedition',
   'doctor.result.grade': 'Grade: {grade}',
-  'doctor.result.hp': 'Health Restored: +{hp} HP',
+  'doctor.result.hp': 'Blood Restored: +{hp}%',
   'doctor.result.stamina': 'Stamina Restored: +{stamina}',
   'doctor.result.cured': 'Injuries Cured: {count}',
   'doctor.result.returnBtn': 'Return to Base Camp',
@@ -597,7 +608,7 @@ export const en = {
   'toast.combatWin': 'Victory over {name}! Earned +{credits} credits.',
   'toast.combatWinFatality': 'FATALITY! Defeated {name} (+{credits} credits).',
   'toast.combatDefeat': 'Defeated by {name}. Squad extracted you to Base Camp.',
-  'toast.combatRetreat': 'Retreated from {name} (-12 HP, -15 Stamina).',
+  'toast.combatRetreat': 'Retreated from {name} (-12% Blood, -15 Stamina).',
 
   // Mechanic Metal Prosthetics Workshop
   'npc.mechanic.prostheticsHeader': 'Metal Prosthetics Workshop',

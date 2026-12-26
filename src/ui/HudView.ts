@@ -1,5 +1,5 @@
 import { EventBus } from '../core/EventBus';
-import { GameState } from '../core/GameState';
+import { FATAL_BLOOD_THRESHOLD_PCT, GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import { WORLD_ENEMIES } from '../data/enemies';
 import { TOOL_NAME_KEYS } from '../data/party';
@@ -28,7 +28,8 @@ export class HudView {
   render(): void {
     if (!this.visible) return;
     const snap = GameState.getSnapshot();
-    const hpPct = Math.round((snap.hp / snap.maxHp) * 100);
+    const bloodPct = snap.bloodPercent;
+    const bloodCritical = bloodPct <= FATAL_BLOOD_THRESHOLD_PCT + 10;
     const stPct = Math.round((snap.stamina / snap.maxStamina) * 100);
 
     const injuriesHtml =
@@ -72,11 +73,13 @@ export class HudView {
         </div>
         <div class="stat-row">
           <div class="stat-label">
-            <span>${t('ui.hp')}</span>
-            <span>${snap.hp} / ${snap.maxHp}</span>
+            <span>🩸 ${t('ui.hp')}</span>
+            <span>${bloodPct}% · <span class="blood-fatal-tag">${t('ui.bloodFatalTag', { pct: FATAL_BLOOD_THRESHOLD_PCT })}</span></span>
           </div>
-          <div class="stat-bar-track">
-            <div class="stat-bar-fill hp" style="width:${hpPct}%"></div>
+          <div class="stat-bar-track blood-track">
+            <div class="blood-danger-zone" style="width:${FATAL_BLOOD_THRESHOLD_PCT}%"></div>
+            <div class="stat-bar-fill blood ${bloodCritical ? 'critical' : ''}" style="width:${bloodPct}%"></div>
+            <div class="blood-threshold-mark" style="left:${FATAL_BLOOD_THRESHOLD_PCT}%"></div>
           </div>
         </div>
         <div class="stat-row">

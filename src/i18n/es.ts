@@ -30,7 +30,8 @@ export const es: Record<keyof typeof en, string> = {
   'ui.owned': 'Tienes: {count}',
   'ui.credits': '{amount} cr',
   'ui.none': 'Ninguno',
-  'ui.hp': 'Salud',
+  'ui.hp': 'Sangre',
+  'ui.bloodFatalTag': 'Mortal ≤{pct}%',
   'ui.stamina': 'Energía',
   'ui.toolTier': 'Herramienta Nv. {tier}',
   'ui.casesResolved': 'Casos {done}/{total}',
@@ -72,7 +73,7 @@ export const es: Record<keyof typeof en, string> = {
   'toast.lowStamina': '¡Demasiado agotado! Descansa o usa una ración.',
   'toast.toolTooLow': 'Tu herramienta es débil. Visita a Elena Vance (Mecánica) para mejorarla.',
   'toast.laborInjury': '¡Accidente laboral! Sufriste: {injury}.',
-  'toast.hazardHit': '¡Peligro ambiental! -{damage} HP ({injury}).',
+  'toast.hazardHit': '¡Peligro ambiental! -{damage}% Sangre ({injury}).',
   'toast.emergencyExtract': '¡Colapsaste! El equipo te llevó de vuelta al Campamento Base.',
   'toast.usedItem': 'Usaste {item}.',
   'toast.equippedItem': 'Equipaste {item}.',
@@ -86,14 +87,15 @@ export const es: Record<keyof typeof en, string> = {
   'toast.clueRepeat': 'Ya examinada. Regresa con Marcus Cole para revisarla.',
   'toast.personRescued': 'CON VIDA: ¡{name} rescatado/a! +{credits} cr',
   'toast.personRecovered': 'FALLECIDO/A: Restos de {name} documentados y recuperados. +{credits} cr',
-  'toast.healedComplete': 'Tratamiento completo ({grade}): +{hp} HP, {cured} lesiones curadas.',
-  'toast.healedWithLosses': 'Cirugía terminada ({grade}): +{hp} HP, pérdidas permanentes: {losses}.',
+  'toast.healedComplete': 'Tratamiento completo ({grade}): +{hp}% Sangre, {cured} lesiones curadas.',
+  'toast.healedWithLosses': 'Cirugía terminada ({grade}): +{hp}% Sangre, pérdidas permanentes: {losses}.',
   'toast.healedAborted': 'Cirugía interrumpida. Se guardó el estado actual del paciente.',
   'toast.abortedWithLosses': 'Saliste de cirugía — pérdidas permanentes guardadas: {losses}.',
   'toast.healedFailed': '¡Paciente desestabilizado! La Dra. Morales te estabilizó de emergencia.',
   'toast.allCasesResolved': '¡Los 5 desaparecidos resueltos! Habla con Marcus Cole o revisa el informe.',
-  'toast.allergicReaction': '¡REACCIÓN ALÉRGICA EN TODO EL CUERPO ({allergen})! -{damage} HP, -{stamina} EN ({body} + {face}).',
-  'toast.allergicItemReaction': '¡ALERGIA ACTIVADA: {item} contiene {allergen}! -{damage} HP ({body} + {face}).',
+  'toast.allergicReaction': '¡REACCIÓN ALÉRGICA EN TODO EL CUERPO ({allergen})! -{damage}% Sangre, -{stamina} EN ({body} + {face}).',
+  'toast.allergicItemReaction': '¡ALERGIA ACTIVADA: {item} contiene {allergen}! -{damage}% Sangre ({body} + {face}).',
+  'toast.bloodDeath': 'PÉRDIDA CRÍTICA DE SANGRE ({pct}%): Exek no sobrevivió.',
   'toast.sugarCavity': '¡Demasiados dulces! Desarrollaste una caries dental.',
   'toast.surgeryDeath': 'Exek no sobrevivió al error quirúrgico. Iniciando una nueva expedición.',
 
@@ -167,6 +169,7 @@ export const es: Record<keyof typeof en, string> = {
   'sheet.visionPenaltyNote': 'La conjuntivitis nubla la visión; perder un ojo oscurece ese lado.',
   'sheet.blindnessNote': 'Perder ambos ojos te deja completamente ciego en el campo.',
   'sheet.sugarNote': 'Comer demasiados dulces (azúcar) provoca caries dentales.',
+  'sheet.bloodFatalNote': 'CRÍTICO: Exek morirá si su nivel de sangre llega al {pct}% o menos.',
   'sheet.confirmBtn': 'Entendido — Entrar al Valle',
 
   // Player Profile (Exek)
@@ -208,6 +211,14 @@ export const es: Record<keyof typeof en, string> = {
   'status.visionNormal': 'Normal',
   'status.visionPartial': 'Un Ojo Perdido',
   'status.creditsLabel': 'Créditos',
+  'status.bloodWarning': '⚠ Muere al llegar al {pct}% de sangre o menos',
+
+  // Blood Loss Death Modal
+  'death.blood.title': 'EXEK HA FALLECIDO',
+  'death.blood.subtitle': 'Pérdida Crítica de Sangre — Línea Plana',
+  'death.blood.detail':
+    'El nivel de sangre de Exek cayó al {pct}%, alcanzando el límite mortal del {limit}%. Sin suficiente sangre para sostener sus órganos vitales, Exek no sobrevivió a la expedición.',
+  'death.blood.levelLabel': 'Nivel Final de Sangre: {pct}% (Mortal ≤{limit}%)',
 
   'allergen.cat.environmental': 'Ambiental',
   'allergen.cat.food': 'Alimentaria',
@@ -300,17 +311,17 @@ export const es: Record<keyof typeof en, string> = {
 
   // Items
   'item.bandage.name': 'Venda de Campo',
-  'item.bandage.desc': 'Restaura +20 HP en el campo. No extrae esquirlas profundas.',
+  'item.bandage.desc': 'Restaura +20% de Sangre en el campo. No extrae esquirlas profundas.',
   'item.ration_bar.name': 'Barra de Ración',
   'item.ration_bar.desc': 'Comida energética de expedición. Restaura +35 de Energía.',
   'item.energy_tonic.name': 'Tónico Energético',
   'item.energy_tonic.desc': 'Ampolla con electrolitos. Restaura +65 de Energía.',
   'item.medkit.name': 'Botiquín de Trauma',
-  'item.medkit.desc': 'Restaura +45 HP y alivia 1 quemadura o contusión.',
+  'item.medkit.desc': 'Restaura +45% de Sangre y alivia 1 quemadura o contusión.',
   'item.sweet_candy.name': 'Caramelos de Miel',
-  'item.sweet_candy.desc': 'Dulce rápido (+25 EN, +5 HP). Mucho azúcar puede causar caries.',
+  'item.sweet_candy.desc': 'Dulce rápido (+25 EN, +5% Sangre). Mucho azúcar puede causar caries.',
   'item.chocolate_bar.name': 'Barra de Chocolate',
-  'item.chocolate_bar.desc': 'Bocado muy dulce (+45 EN, +8 HP). Alto azúcar — riesgo de caries.',
+  'item.chocolate_bar.desc': 'Bocado muy dulce (+45 EN, +8% Sangre). Alto azúcar — riesgo de caries.',
   'item.energy_soda.name': 'Refresco Azucarado',
   'item.energy_soda.desc': 'Bebida dulce con gas (+55 EN). Alto azúcar — riesgo de caries.',
   'item.scrap_metal.name': 'Chatarra Metálica',
@@ -345,8 +356,8 @@ export const es: Record<keyof typeof en, string> = {
   // NPC Dialogues
   'npc.doctor.greeting':
     'Quédate quieto, Exek. Déjame revisar esas heridas. Sube a la camilla y tú guiarás el tratamiento desde mi perspectiva.',
-  'npc.doctor.statusInjured': 'Lesiones activas detectadas: {count}. Salud: {hp}/{maxHp}.',
-  'npc.doctor.statusHealthy': 'Te ves estable ({hp}/{maxHp} HP). Igual podemos hacer un chequeo preventivo.',
+  'npc.doctor.statusInjured': 'Lesiones activas detectadas: {count}. Sangre: {hp}% (Mortal ≤58%).',
+  'npc.doctor.statusHealthy': 'Te ves estable ({hp}% Sangre, Mortal ≤58%). Igual podemos hacer un chequeo preventivo.',
   'npc.doctor.startBtn': 'Entrar a Clínica (Minijuego Doctora)',
   'npc.mechanic.greeting':
     'Si vas a mover concreto y acero caído, tu palanca necesita más fuerza. Tráeme chatarra y celdas de batería.',
@@ -511,7 +522,7 @@ export const es: Record<keyof typeof en, string> = {
   'doctor.result.noLosses': 'Sin pérdidas permanentes.',
   'doctor.result.restartBtn': 'Iniciar Nueva Expedición',
   'doctor.result.grade': 'Calificación: {grade}',
-  'doctor.result.hp': 'Salud Restaurada: +{hp} HP',
+  'doctor.result.hp': 'Sangre Restaurada: +{hp}%',
   'doctor.result.stamina': 'Energía Restaurada: +{stamina}',
   'doctor.result.cured': 'Lesiones Curadas: {count}',
   'doctor.result.returnBtn': 'Volver al Campamento Base',
@@ -599,7 +610,7 @@ export const es: Record<keyof typeof en, string> = {
   'toast.combatWin': '¡Victoria contra {name}! Ganaste +{credits} créditos.',
   'toast.combatWinFatality': '¡FATALITY! Derrotaste a {name} (+{credits} créditos).',
   'toast.combatDefeat': 'Derrotado por {name}. El equipo te evacuó al Campamento Base.',
-  'toast.combatRetreat': 'Te retiraste de {name} (-12 HP, -15 Energía).',
+  'toast.combatRetreat': 'Te retiraste de {name} (-12% Sangre, -15 Energía).',
 
   // Mechanic Metal Prosthetics Workshop
   'npc.mechanic.prostheticsHeader': 'Taller de Extremidades Metálicas',
