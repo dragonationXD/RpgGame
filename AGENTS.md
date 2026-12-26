@@ -7,7 +7,7 @@ Guide for AI coding agents and human contributors working on this Phaser v4.3.0 
 - **Engine**: **Phaser v4.3.0** (pinned exact in `package.json`)
 - **Stack**: TypeScript 5.8 (strict), Vite 6, Vitest 3, HTML/CSS DOM overlay UI
 - **Genre**: Top-down search-and-rescue expedition RPG
-- **Core Premise**: Lead a **5-person squad** (Player as Physical Labor Specialist, Mechanic, Investigator, Supply Merchant, Salvage & Intel Merchant) to locate **5 missing people** who may be **alive or deceased**. Visit **Dr. Clara Morales** at Base Camp to treat injuries in an interactive **Doctor POV healing minigame**. Health is tracked as **Blood Volume (%)**; dropping to **58% or lower** is fatal.
+- **Core Premise**: Play as **Exek** (`Last Name: ???`, `Age: 15`), leading a **5-person squad** (Exek as Physical Labor Specialist, **Elena Vance** as Mechanic, **Valeria Cole** as Field Investigator, **Sofia Reyes** as Supply Merchant, **Viktor Hale** as Salvage & Intel Merchant) to locate **5 missing people** who may be **alive or deceased**. Level 1 begins inside the **Squad Apartment HQ** (`ApartmentScene`); talk to **Valeria Cole** to deploy into the **Valley Mission** (`WorldScene`), where the 4 teammates scatter across distinct zones to investigate and share leads. **Dr. Clara Morales** is NOT in the apartment or field mission — visit her town Clinic via the Apartment exit door or the Valley Squad Transport Van to enter the **Doctor POV surgical minigame**. Health is tracked as **Blood Volume (%)**; dropping to **58% or lower is fatal**, and open wounds or amputated limbs bleed continuously until bandaged or naturally scarred over.
 
 ## 2. Language Policy (MANDATORY)
 - **Code**: ALL source code, filenames, types, variables, function names, comments, commit messages, and tests MUST be written in **English**.
@@ -112,22 +112,23 @@ f:\RPG_Game
     ├── inventory.test.ts
     ├── investigation.test.ts
     ├── doctorMinigame.test.ts
+    ├── prosthetics.test.ts
     └── combat.test.ts
 ```
 
 ## 6. Keybinding & Input Isolation Contract
-- `WASD` / `Arrow Keys`: Move (handled by `WorldScene`).
+- `WASD` / `Arrow Keys`: Move (handled by `ApartmentScene` and `WorldScene`).
 - `F`: Pick up nearby item OR clear nearby obstacle via physical labor (`WorldScene`).
-- `I`: Interact with nearby NPC, missing person, or clue (`WorldScene`).
+- `I`: Interact with nearby NPC, Clinic Exit Door (`ApartmentScene`), Squad Transport Van (`WorldScene`), missing person, clue, or enemy patrol (`WorldScene`).
 - `E`: Toggle Inventory modal (**centralized in `UIManager`**).
 - `P` / `Tab`: Toggle Squad & Cases Dossier modal (**centralized in `UIManager`**).
 - `M`: Toggle 3-column Player Menu (Allergy Poster | Exek Profile | Full-Body Status) modal (**centralized in `UIManager`**).
-- `L`: Toggle EN/ES language live (`UIManager`, `TitleScene`, `DoctorMinigameScene`).
-- `Esc`: Close active modal (`UIManager`).
+- `L`: Toggle EN/ES language live (`UIManager`, `TitleScene`, `DoctorMinigameScene`, `CombatScene`).
+- `Esc`: Close active modal (`UIManager`; locked during `blood_death` modal).
 - `1–7`: Select surgical instrument inside `DoctorMinigameScene`.
 - `Click Face` / `Backspace`: Zoom into Exek's centered face view / return to body view inside `DoctorMinigameScene`.
 - **CombatScene (Final Fantasy ATB Strategic Battles)**: `W/S` or `↑/↓` Navigate command/target menu, `Enter`/`Space` or `Mouse Click` Confirm action or pick target directly on battlefield, `Esc`/`Backspace` Back / Flee, `L` Language toggle.
-- Never attach duplicate global `E`/`P`/`M`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `WorldScene` sets `modalBlocked = true` and zeroes player velocity.
+- Never attach duplicate global `E`/`P`/`M`/`Esc` listeners inside Phaser scenes. Whenever a modal opens, `ApartmentScene` / `WorldScene` set `modalBlocked = true` and zero player velocity.
 
 ## 7. Extending the Game
 - **Add an item**: Define it in `src/data/items.ts`, add `item.<id>.name` & `item.<id>.desc` in both `en.ts` and `es.ts`, optionally add to a merchant in `src/data/npcs.ts` or `WORLD_PICKUPS` in `src/data/worldMap.ts`.
