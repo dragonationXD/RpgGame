@@ -9,6 +9,7 @@ import type {
 } from '../core/types';
 import { MISSING_PERSONS } from './missingPersons';
 import { WORLD_ENEMIES } from './enemies';
+import { FIELD_MISSION_NPCS } from './npcs';
 
 export const MAP_WIDTH = 60;
 export const MAP_HEIGHT = 45;
@@ -17,6 +18,7 @@ export const WORLD_WIDTH_PX = MAP_WIDTH * TILE_SIZE;
 export const WORLD_HEIGHT_PX = MAP_HEIGHT * TILE_SIZE;
 
 export const PLAYER_SPAWN_TILE = { x: 29, y: 22 };
+export const SQUAD_VAN_TILE = { x: 29, y: 20 };
 
 /** Tile texture codes stored in the deterministic map grid. */
 export type TileType =
@@ -444,6 +446,8 @@ export function buildWorldTileGrid(): TileType[][] {
   };
 
   forceWalkable(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
+  forceWalkable(SQUAD_VAN_TILE.x, SQUAD_VAN_TILE.y);
+  for (const npc of FIELD_MISSION_NPCS) forceWalkable(npc.tileX, npc.tileY);
   for (const obs of WORLD_OBSTACLES) forceWalkable(obs.tileX, obs.tileY);
   for (const pk of WORLD_PICKUPS) forceWalkable(pk.tileX, pk.tileY);
   for (const clue of CLUE_NODES) forceWalkable(clue.tileX, clue.tileY);

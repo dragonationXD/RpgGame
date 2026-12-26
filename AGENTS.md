@@ -76,6 +76,7 @@ f:\RPG_Game
 │   │   ├── npcs.ts               # Base Camp NPCs & shop/intel catalogs
 │   │   ├── missingPersons.ts     # 5 missing people (alive/deceased/dynamic)
 │   │   ├── enemies.ts            # 3-hero FF squad, 5 bosses + adds, encounters & combat items
+│   │   ├── apartmentMap.ts       # Level 1 Squad Apartment HQ (26x18 tilemap & Clinic exit)
 │   │   └── worldMap.ts           # 60x45 tilemap, zones, pickups, obstacles, hazards, allergens
 │   ├── systems/                  # Pure, unit-testable headless RPG logic
 │   │   ├── AllergySystem.ts
@@ -91,7 +92,8 @@ f:\RPG_Game
 │   ├── scenes/
 │   │   ├── BootScene.ts          # Generates textures -> TitleScene
 │   │   ├── TitleScene.ts         # Bilingual title & start screen
-│   │   ├── WorldScene.ts         # Exploration, F pickup/labor, I interact, enemy patrols, allergens
+│   │   ├── ApartmentScene.ts     # Level 1 HQ: squad interactions, Valeria deploys mission, Clinic door
+│   │   ├── WorldScene.ts         # Valley mission: squad investigates zones, Dr. Morales stays at Clinic
 │   │   ├── DoctorMinigameScene.ts# Doctor POV surgical minigame (body + face zoom, fatal errors)
 │   │   ├── FighterRenderer.ts    # Side-view RPG hero, boss & drone renderer
 │   │   └── CombatScene.ts        # Final Fantasy-inspired ATB battle scene & menus

@@ -186,6 +186,9 @@ export class UIManager {
       case 'blood_death':
         this.dialogueModal.renderBloodDeath(this.modalHost, this.currentModal.bloodPercent);
         break;
+      case 'transport_van':
+        this.dialogueModal.renderTransportVan(this.modalHost);
+        break;
     }
   }
 

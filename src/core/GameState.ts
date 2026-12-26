@@ -13,6 +13,7 @@ import type {
   PermanentLosses,
   ZoneId,
 } from './types';
+import { APT_RETURN_TILE, APT_SPAWN_TILE } from '../data/apartmentMap';
 import { getItemDef } from '../data/items';
 import { getNpcDef } from '../data/npcs';
 import { DUAL_LEGS_BUNDLE_PRICE, getProstheticOffer } from '../data/party';
@@ -64,9 +65,11 @@ class GameStateClass {
   maxStamina = 100;
   credits = 85;
   sugarIntake = 0;
-  currentZone: ZoneId = 'base_camp';
-  playerX = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).x;
-  playerY = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y).y;
+  currentZone: ZoneId = 'apartment';
+  playerX = tileToWorldCenter(APT_SPAWN_TILE.x, APT_SPAWN_TILE.y).x;
+  playerY = tileToWorldCenter(APT_SPAWN_TILE.x, APT_SPAWN_TILE.y).y;
+  inApartment = true;
+  missionStarted = false;
   inDoctorMinigame = false;
   inCombat = false;
 
@@ -91,6 +94,7 @@ class GameStateClass {
   private injuryCounter = 1;
   private victoryShown = false;
   private medicalSheetIntroShown = false;
+  private openClinicOnApartmentEnter = false;
 
   constructor() {
     this.resetNewGame(false);
@@ -105,10 +109,13 @@ class GameStateClass {
     this.stamina = this.maxStamina;
     this.credits = 85;
     this.sugarIntake = 0;
-    this.currentZone = 'base_camp';
-    const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
+    this.currentZone = 'apartment';
+    const spawn = tileToWorldCenter(APT_SPAWN_TILE.x, APT_SPAWN_TILE.y);
     this.playerX = spawn.x;
     this.playerY = spawn.y;
+    this.inApartment = true;
+    this.missionStarted = false;
+    this.openClinicOnApartmentEnter = false;
     this.inDoctorMinigame = false;
     this.inCombat = false;
     this.clearedObstacleIds.clear();
@@ -474,6 +481,32 @@ class GameStateClass {
     };
   }
 
+  deployToValley(): void {
+    this.inApartment = false;
+    this.missionStarted = true;
+    this.currentZone = 'base_camp';
+    const spawn = tileToWorldCenter(PLAYER_SPAWN_TILE.x, PLAYER_SPAWN_TILE.y);
+    this.playerX = spawn.x;
+    this.playerY = spawn.y;
+    EventBus.emit('state:changed');
+  }
+
+  returnToApartment(openClinic = false): void {
+    this.inApartment = true;
+    this.currentZone = 'apartment';
+    this.openClinicOnApartmentEnter = openClinic;
+    const spawn = tileToWorldCenter(APT_RETURN_TILE.x, APT_RETURN_TILE.y);
+    this.playerX = spawn.x;
+    this.playerY = spawn.y;
+    EventBus.emit('state:changed');
+  }
+
+  consumePendingClinicOpen(): boolean {
+    if (!this.openClinicOnApartmentEnter) return false;
+    this.openClinicOnApartmentEnter = false;
+    return true;
+  }
+
   tickFieldHealth(dt: number, isMoving: boolean): {
     died: boolean;
     newlyScarredInjuries: InjuryInstance[];
@@ -487,7 +520,7 @@ class GameStateClass {
       injuries: this.injuries,
       limbBleeds: this.limbBleeds,
       isMoving,
-      inBaseCamp: this.currentZone === 'base_camp',
+      inBaseCamp: this.currentZone === 'base_camp' || this.currentZone === 'apartment',
     });
     this.hp = res.nextHp;
     return {
@@ -723,6 +756,8 @@ class GameStateClass {
       maxHp: this.maxHp,
       bloodPercent: this.getBloodPercent(),
       isDeadByBloodLoss: this.isBloodLossFatal(),
+      inApartment: this.inApartment,
+      missionStarted: this.missionStarted,
       stamina: Math.round(this.stamina),
       maxStamina: this.maxStamina,
       credits: this.credits,

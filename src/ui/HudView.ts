@@ -2,9 +2,17 @@ import { EventBus } from '../core/EventBus';
 import { FATAL_BLOOD_THRESHOLD_PCT, GameState } from '../core/GameState';
 import { SoundManager } from '../core/SoundManager';
 import { getAllergenDef } from '../data/allergies';
+import {
+  APT_CLINIC_DOOR_TILE,
+  APT_HEIGHT,
+  APT_WIDTH,
+  buildApartmentTileGrid,
+  isAptSolidTile,
+} from '../data/apartmentMap';
 import { WORLD_ENEMIES } from '../data/enemies';
+import { APARTMENT_NPCS, FIELD_MISSION_NPCS } from '../data/npcs';
 import { TOOL_NAME_KEYS } from '../data/party';
-import { MAP_HEIGHT, MAP_WIDTH, TILE_SIZE, ZONES } from '../data/worldMap';
+import { MAP_HEIGHT, MAP_WIDTH, SQUAD_VAN_TILE, TILE_SIZE, ZONES } from '../data/worldMap';
 import { I18nManager, t } from '../i18n/I18nManager';
 
 export class HudView {
@@ -139,7 +147,7 @@ export class HudView {
       <div class="hud-top-right">
         <div class="hud-minimap-card">
           <div class="hud-minimap-header">
-            <span>${t('zone.base_camp')}</span>
+            <span>${t(snap.inApartment ? 'zone.apartment' : 'zone.base_camp')}</span>
             <span class="hud-minimap-count">${snap.resolvedCount}/${snap.totalPersons}</span>
           </div>
           <canvas id="hud-minimap" width="180" height="135"></canvas>
@@ -248,6 +256,52 @@ export class HudView {
       return;
     }
 
+    if (snap.inApartment) {
+      const asx = w / APT_WIDTH;
+      const asy = h / APT_HEIGHT;
+      const grid = buildApartmentTileGrid();
+      for (let y = 0; y < APT_HEIGHT; y += 1) {
+        for (let x = 0; x < APT_WIDTH; x += 1) {
+          const tile = grid[y][x];
+          ctx.fillStyle = isAptSolidTile(tile)
+            ? '#1d2430'
+            : tile === 'apt_rug'
+              ? '#244b52'
+              : tile === 'apt_tile'
+                ? '#47505c'
+                : '#5a4332';
+          ctx.fillRect(x * asx, y * asy, asx + 0.5, asy + 0.5);
+        }
+      }
+      // Clinic exit door marker
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(
+        APT_CLINIC_DOOR_TILE.x * asx - 2,
+        APT_CLINIC_DOOR_TILE.y * asy - 1,
+        asx + 4,
+        asy + 2,
+      );
+      // Apartment squad mates
+      for (const npc of APARTMENT_NPCS) {
+        if (npc.aptTileX === undefined || npc.aptTileY === undefined) continue;
+        ctx.fillStyle = npc.kind === 'investigator' ? '#ffd166' : '#57d6be';
+        ctx.beginPath();
+        ctx.arc(npc.aptTileX * asx + asx / 2, npc.aptTileY * asy + asy / 2, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Player position
+      const ptx = snap.playerX / TILE_SIZE;
+      const pty = snap.playerY / TILE_SIZE;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ptx * asx, pty * asy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#57d6be';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      return;
+    }
+
     ctx.fillStyle = '#18242e';
     ctx.fillRect(0, 0, w, h);
 
@@ -296,6 +350,18 @@ export class HudView {
         ctx.fill();
       }
     }
+
+    // Squad teammates investigating across Valley zones
+    for (const npc of FIELD_MISSION_NPCS) {
+      ctx.fillStyle = '#57d6be';
+      ctx.beginPath();
+      ctx.arc(npc.tileX * sx, npc.tileY * sy, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Squad transport van at Base Camp drop zone
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(SQUAD_VAN_TILE.x * sx - 3, SQUAD_VAN_TILE.y * sy - 2, 6, 4);
 
     // Undefeated enemy fighters shown as crimson dots
     for (const en of WORLD_ENEMIES) {

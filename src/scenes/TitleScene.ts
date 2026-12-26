@@ -130,14 +130,13 @@ export class TitleScene extends Phaser.Scene {
       I18nManager.toggleLocale();
     });
 
-    // Squad preview avatars
+    // Squad preview avatars (5-person team — Dr. Morales stays at her town Clinic)
     const previewKeys = [
       'player',
-      'npc_mechanic',
       'npc_investigator',
+      'npc_mechanic',
       'npc_merchant_supply',
       'npc_merchant_intel',
-      'npc_doctor',
     ];
     const startX = width / 2 - ((previewKeys.length - 1) * 76) / 2;
     previewKeys.forEach((key, idx) => {
@@ -184,6 +183,6 @@ export class TitleScene extends Phaser.Scene {
   private startGame(): void {
     SoundManager.uiClick();
     GameState.resetNewGame(true);
-    this.scene.start('WorldScene');
+    this.scene.start('ApartmentScene');
   }
 }

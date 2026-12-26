@@ -50,6 +50,7 @@ export const en = {
   'ui.backToCamp': 'Return to Field',
 
   // Zones
+  'zone.apartment': 'Squad Apartment (Level 1)',
   'zone.base_camp': 'Base Camp',
   'zone.sunken_highway': 'Sunken Highway (NW)',
   'zone.rusted_foundry': 'Rusted Foundry (NE)',
@@ -65,6 +66,25 @@ export const en = {
   'prompt.interactPerson': 'Check on {name}',
   'prompt.interactClue': 'Examine clue',
   'prompt.clearing': 'Clearing...',
+  'prompt.clinicDoor': 'Go to Dr. Morales\' Clinic',
+  'prompt.squadVan': 'Squad Transport Van',
+
+  // Apartment HQ (Level 1)
+  'apt.room.briefing': 'Briefing Room',
+  'apt.room.workshop': 'Workshop',
+  'apt.room.kitchen': 'Kitchen & Supplies',
+  'apt.room.bunks': 'Bunk Room',
+  'apt.room.intel': 'Radio & Intel Study',
+  'apt.clinicDoorLabel': 'Exit → Dr. Morales\' Clinic',
+
+  // Squad Transport Van
+  'van.label': 'Squad Van',
+  'van.title': 'Squad Transport Van',
+  'van.subtitle': 'Travel between the Valley and Town',
+  'van.desc':
+    'Dr. Clara Morales works exclusively at her Clinic in town. Where would you like to drive?',
+  'van.goToClinicBtn': 'Go to Dr. Morales\' Clinic',
+  'van.goToApartmentBtn': 'Return to Squad Apartment',
 
   // Toasts & Feedback
   'toast.pickedUp': 'Picked up: {item} x{qty}',
@@ -84,7 +104,7 @@ export const en = {
   'toast.toolUpgraded': 'Tool upgraded to {tool}!',
   'toast.intelPurchased': 'Sector intel added to your minimap!',
   'toast.clueFound': 'New clue logged for {name}!',
-  'toast.clueRepeat': 'Already examined. Return to Marcus Cole for review.',
+  'toast.clueRepeat': 'Already examined. Return to Valeria Cole for review.',
   'toast.personRescued': 'ALIVE: {name} rescued! +{credits} cr',
   'toast.personRecovered': 'DECEASED: {name}\'s remains documented & recovered. +{credits} cr',
   'toast.healedComplete': 'Treatment complete ({grade}): +{hp}% Blood, {cured} injuries cured.',
@@ -92,7 +112,9 @@ export const en = {
   'toast.healedAborted': 'Surgery ended early. Current patient state was saved.',
   'toast.abortedWithLosses': 'Exited surgery — permanent losses saved: {losses}.',
   'toast.healedFailed': 'Patient destabilized! Dr. Morales stabilized you with emergency aid.',
-  'toast.allCasesResolved': 'All 5 missing persons resolved! Talk to Marcus Cole or check the report.',
+  'toast.allCasesResolved': 'All 5 missing persons resolved! Talk to Valeria Cole or check the report.',
+  'toast.missionDeployed': 'Mission started! Your squad is spreading across the valley to investigate.',
+  'toast.fieldLeadMarked': 'New lead shared: {name}\'s sector marked on your minimap!',
   'toast.allergicReaction': 'WHOLE-BODY ALLERGIC REACTION ({allergen})! -{damage}% Blood, -{stamina} ST ({body} + {face}).',
   'toast.allergicItemReaction': 'ALLERGY TRIGGER: {item} contains {allergen}! -{damage}% Blood ({body} + {face}).',
   'toast.bloodDeath': 'CRITICAL BLOOD LOSS ({pct}%): Exek did not survive.',
@@ -388,7 +410,31 @@ export const en = {
   'npc.investigator.greeting':
     'Bring me every clue you find. We must account for all 5 missing people — alive or deceased.',
   'npc.investigator.revealBtn': 'Analyze Area Leads (Reveal All Clues)',
-  'npc.investigator.revealedMsg': 'Marcus cross-referenced the valley logs and marked remaining search sectors.',
+  'npc.investigator.aptGreeting':
+    'Everyone is geared up here in the apartment. Dr. Morales stayed at her clinic in town — check the front door if you need treatment. Whenever you are ready, I will deploy the squad to search the valley.',
+  'npc.investigator.aptBriefingNote':
+    'Talk to Valeria here to begin the Valley Mission. Once deployed, the 4 teammates will investigate different zones across the map.',
+  'npc.investigator.startMissionBtn': 'Start Valley Mission',
+  'npc.investigator.redeployBtn': 'Return to Valley Mission',
+  'npc.investigator.fieldReport':
+    'I am checking the overpass collapse on the Sunken Highway. Scraped reflective fabric points toward Mateo Cruz inside the north wreck.',
+  'npc.mechanic.aptGreeting':
+    'Setting up our tools in the workshop corner. When we deploy, I will head to the Rusted Foundry to check the steam valves and keep looking for leads.',
+  'npc.mechanic.fieldReport':
+    'I swept the foundry perimeter — ruptured steam pipes and fresh drag marks point deeper inside toward Dr. Hannah Lind.',
+  'npc.merchant_supply.aptGreeting':
+    'Stocking bandages, compression wraps, and rations in the kitchen. Once Valeria gives the order, I will search Whispering Pines for supplies and tracks.',
+  'npc.merchant_supply.fieldReport':
+    'Spotted boot prints and a faint campfire trail heading south into Whispering Pines — looks like Lucas Bennett.',
+  'npc.merchant_intel.aptGreeting':
+    'Triangulating radio static from the study. Out in the valley, I will stake out Dead Signal Ridge to trace the missing transponder pings.',
+  'npc.merchant_intel.fieldReport':
+    'Captured a dying transponder ping echoing from the relay tower ridge — strong match for Nadia Okafor.',
+  'npc.field.investigatingTag': 'Investigating',
+  'npc.field.reportHeader': 'Field Investigation',
+  'npc.field.markMapBtn': 'Mark Lead on Minimap',
+  'npc.field.alreadyMarked': 'Sector Marked on Minimap',
+  'npc.investigator.revealedMsg': 'Valeria cross-referenced the valley logs and marked remaining search sectors.',
   'npc.investigator.viewCasesBtn': 'Open Case Dossiers',
   'npc.investigator.viewVictoryBtn': 'View Expedition Report',
   'npc.merchant_supply.greeting':
@@ -663,8 +709,8 @@ export const en = {
   'hero.alex.title': 'Vanguard',
   'hero.elena.name': 'Elena Vance',
   'hero.elena.title': 'Tech Mage',
-  'hero.marcus.name': 'Marcus Cole',
-  'hero.marcus.title': 'Tactician',
+  'hero.marcus.name': 'Valeria Cole',
+  'hero.marcus.title': 'Investigator',
 
   'enemy.ember_scout.name': 'Ember Scout',
   'enemy.ember_scout.title': 'Pyro Drone',

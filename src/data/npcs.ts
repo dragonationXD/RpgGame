@@ -1,8 +1,11 @@
 import type { NpcDefinition } from '../core/types';
 
 /**
- * Base Camp NPCs positioned around the central safe camp (tiles 22..36, 17..28).
- * Dr. Clara Morales is an allied camp specialist outside the 5-person field squad.
+ * Squad NPCs live in the Apartment HQ (Level 1) before deployment and scatter
+ * across distinct Valley zones during the mission to investigate leads.
+ * Dr. Clara Morales is NOT in the apartment or the field mission — she operates
+ * exclusively out of her own Clinic in town (accessible from the apartment door
+ * or the squad transport van).
  */
 export const NPCS: NpcDefinition[] = [
   {
@@ -14,6 +17,7 @@ export const NPCS: NpcDefinition[] = [
     spriteKey: 'npc_doctor',
     tileX: 26,
     tileY: 20,
+    inFieldMission: false,
   },
   {
     id: 'npc_mechanic',
@@ -21,19 +25,33 @@ export const NPCS: NpcDefinition[] = [
     kind: 'mechanic',
     roleKey: 'role.mechanic',
     greetingKey: 'npc.mechanic.greeting',
+    aptGreetingKey: 'npc.mechanic.aptGreeting',
     spriteKey: 'npc_mechanic',
-    tileX: 31,
-    tileY: 20,
+    aptTileX: 5,
+    aptTileY: 6,
+    tileX: 39,
+    tileY: 11,
+    inFieldMission: true,
+    fieldZoneId: 'rusted_foundry',
+    fieldLeadPersonId: 'hannah_lind',
+    fieldReportKey: 'npc.mechanic.fieldReport',
   },
   {
     id: 'npc_investigator',
-    name: 'Marcus Cole',
+    name: 'Valeria Cole',
     kind: 'investigator',
     roleKey: 'role.investigator',
     greetingKey: 'npc.investigator.greeting',
+    aptGreetingKey: 'npc.investigator.aptGreeting',
     spriteKey: 'npc_investigator',
-    tileX: 29,
-    tileY: 25,
+    aptTileX: 13,
+    aptTileY: 7,
+    tileX: 18,
+    tileY: 16,
+    inFieldMission: true,
+    fieldZoneId: 'sunken_highway',
+    fieldLeadPersonId: 'mateo_cruz',
+    fieldReportKey: 'npc.investigator.fieldReport',
   },
   {
     id: 'npc_merchant_supply',
@@ -41,9 +59,16 @@ export const NPCS: NpcDefinition[] = [
     kind: 'merchant_supply',
     roleKey: 'role.supply_merchant',
     greetingKey: 'npc.merchant_supply.greeting',
+    aptGreetingKey: 'npc.merchant_supply.aptGreeting',
     spriteKey: 'npc_merchant_supply',
-    tileX: 25,
-    tileY: 25,
+    aptTileX: 20,
+    aptTileY: 6,
+    tileX: 21,
+    tileY: 30,
+    inFieldMission: true,
+    fieldZoneId: 'whispering_pines',
+    fieldLeadPersonId: 'lucas_bennett',
+    fieldReportKey: 'npc.merchant_supply.fieldReport',
     buyCategories: ['material', 'consumable'],
     sellMultiplier: 1.0,
     shopOffers: [
@@ -64,9 +89,16 @@ export const NPCS: NpcDefinition[] = [
     kind: 'merchant_intel',
     roleKey: 'role.intel_merchant',
     greetingKey: 'npc.merchant_intel.greeting',
+    aptGreetingKey: 'npc.merchant_intel.aptGreeting',
     spriteKey: 'npc_merchant_intel',
-    tileX: 33,
-    tileY: 25,
+    aptTileX: 20,
+    aptTileY: 13,
+    tileX: 39,
+    tileY: 29,
+    inFieldMission: true,
+    fieldZoneId: 'dead_signal_ridge',
+    fieldLeadPersonId: 'nadia_okafor',
+    fieldReportKey: 'npc.merchant_intel.fieldReport',
     buyCategories: ['relic'],
     sellMultiplier: 1.4,
     shopOffers: [
@@ -118,6 +150,12 @@ export const NPCS: NpcDefinition[] = [
     ],
   },
 ];
+
+export const APARTMENT_NPCS: NpcDefinition[] = NPCS.filter(
+  (n) => n.aptTileX !== undefined && n.aptTileY !== undefined,
+);
+
+export const FIELD_MISSION_NPCS: NpcDefinition[] = NPCS.filter((n) => n.inFieldMission);
 
 export function getNpcDef(npcId: string): NpcDefinition | undefined {
   return NPCS.find((n) => n.id === npcId);

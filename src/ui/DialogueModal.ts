@@ -19,7 +19,30 @@ export class DialogueModal {
     const npc = getNpcDef(npcId);
     if (!npc) return;
 
-    let bodyHtml = `<div class="dialogue-quote">${t(npc.greetingKey)}</div>`;
+    const greeting =
+      GameState.inApartment && npc.aptGreetingKey
+        ? t(npc.aptGreetingKey)
+        : t(npc.greetingKey);
+
+    let bodyHtml = `<div class="dialogue-quote">${greeting}</div>`;
+
+    // Field investigation report when meeting a teammate out in the Valley
+    if (!GameState.inApartment && npc.fieldLeadPersonId && npc.fieldReportKey) {
+      const leadRec = GameState.investigation.getRecord(npc.fieldLeadPersonId);
+      const alreadyMarked = Boolean(leadRec?.sectorRevealed);
+      bodyHtml += `
+        <div class="summary-banner" style="border-color:rgba(87,214,190,0.65);background:rgba(16,42,48,0.6)">
+          <div style="font-size:11px;font-weight:800;color:#57d6be;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">
+            🔍 ${t('npc.field.reportHeader')}${npc.fieldZoneId ? ` — ${t(`zone.${npc.fieldZoneId}`)}` : ''}
+          </div>
+          <div style="margin-bottom:8px">${t(npc.fieldReportKey)}</div>
+          <button class="btn ${alreadyMarked ? 'btn-secondary' : 'btn-primary'}" data-share-field-lead="${npc.fieldLeadPersonId}" ${alreadyMarked ? 'disabled' : ''}>
+            ${alreadyMarked ? `✓ ${t('npc.field.alreadyMarked')}` : `📍 ${t('npc.field.markMapBtn')}`}
+          </button>
+        </div>
+      `;
+    }
+
     if (npc.kind === 'doctor') bodyHtml += this.buildDoctorBody();
     else if (npc.kind === 'mechanic') bodyHtml += this.buildMechanicBody();
     else if (npc.kind === 'investigator') bodyHtml += this.buildInvestigatorBody();
@@ -197,6 +220,29 @@ export class DialogueModal {
 
   private buildInvestigatorBody(): string {
     const snap = GameState.getSnapshot();
+    if (snap.inApartment) {
+      return `
+        <div class="summary-banner" style="border-color:rgba(242,180,80,0.65);background:rgba(52,38,14,0.38)">
+          <div style="margin-bottom:6px"><strong>${t('npc.investigator.aptBriefingNote')}</strong></div>
+          <div style="font-size:12px;color:#dbe7f3">
+            ${t('ui.casesResolved', { done: snap.resolvedCount, total: snap.totalPersons })} &nbsp;•&nbsp;
+            ${t('victory.rescued', { count: snap.rescuedCount })} &nbsp;•&nbsp;
+            ${t('victory.recovered', { count: snap.recoveredCount })}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-amber" data-deploy-mission style="font-size:13px;padding:10px 18px">
+            🚀 ${t(snap.missionStarted ? 'npc.investigator.redeployBtn' : 'npc.investigator.startMissionBtn')}
+          </button>
+          <button class="btn btn-secondary" data-open-cases>${t('npc.investigator.viewCasesBtn')}</button>
+          ${
+            snap.expeditionComplete
+              ? `<button class="btn btn-primary" data-open-victory>${t('npc.investigator.viewVictoryBtn')}</button>`
+              : ''
+          }
+        </div>
+      `;
+    }
     return `
       <div class="summary-banner">
         ${t('ui.casesResolved', { done: snap.resolvedCount, total: snap.totalPersons })} &nbsp;•&nbsp;
@@ -371,6 +417,28 @@ export class DialogueModal {
           SoundManager.medicalError();
           EventBus.emit('toast:show', { message: t('toast.notEnoughCredits'), kind: 'warn' });
         }
+      });
+    });
+
+    container.querySelector('[data-deploy-mission]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:close');
+      EventBus.emit('mission:deploy');
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-share-field-lead]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const personId = btn.dataset.shareFieldLead!;
+        const rec = GameState.investigation.getRecord(personId);
+        GameState.investigation.revealSector(personId);
+        SoundManager.pickup();
+        EventBus.emit('state:changed');
+        EventBus.emit('toast:show', {
+          message: t('toast.fieldLeadMarked', { name: rec?.name ?? personId }),
+          kind: 'success',
+          durationMs: 3600,
+        });
+        this.renderNpc(container, npc.id);
       });
     });
 
@@ -640,6 +708,44 @@ export class DialogueModal {
       SoundManager.uiClick();
       EventBus.emit('modal:close');
       EventBus.emit('game:restart');
+    });
+  }
+
+  renderTransportVan(container: HTMLElement): void {
+    container.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-panel" style="width:min(540px,94vw)">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <h2>${t('van.title')}</h2>
+              <div class="modal-subtitle">${t('van.subtitle')}</div>
+            </div>
+            <button class="modal-close" data-close>${t('ui.close')} (Esc)</button>
+          </div>
+          <div class="modal-body">
+            <div class="dialogue-quote">${t('van.desc')}</div>
+            <div class="card-actions" style="flex-direction:column;align-items:stretch;gap:10px">
+              <button class="btn btn-primary" data-van-clinic style="padding:11px 16px">
+                🏥 ${t('van.goToClinicBtn')}
+              </button>
+              <button class="btn btn-secondary" data-van-apt style="padding:11px 16px">
+                🏠 ${t('van.goToApartmentBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    this.bindCommonClose(container);
+    container.querySelector('[data-van-clinic]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:close');
+      EventBus.emit('mission:return_apartment', { openClinic: true });
+    });
+    container.querySelector('[data-van-apt]')?.addEventListener('click', () => {
+      SoundManager.uiClick();
+      EventBus.emit('modal:close');
+      EventBus.emit('mission:return_apartment', { openClinic: false });
     });
   }
 

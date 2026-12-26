@@ -15,7 +15,7 @@ import type {
 import { getAllergenDef } from '../data/allergies';
 import { getFighterDef, WORLD_ENEMIES } from '../data/enemies';
 import { getItemDef } from '../data/items';
-import { NPCS } from '../data/npcs';
+import { FIELD_MISSION_NPCS } from '../data/npcs';
 import {
   buildWorldTileGrid,
   CLUE_NODES,
@@ -24,6 +24,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   RESCUED_CAMP_SLOTS,
+  SQUAD_VAN_TILE,
   tileToWorldCenter,
   WORLD_ALLERGEN_PATCHES,
   WORLD_HAZARDS,
@@ -131,11 +132,15 @@ export class WorldScene extends Phaser.Scene {
     | { kind: 'obstacle'; item: WorldObstacleSprite }
     | null = null;
 
+  private squadVanSprite?: Phaser.GameObjects.Image;
+  private squadVanLabel?: Phaser.GameObjects.Text;
+
   private currentITarget:
     | { kind: 'npc'; item: WorldNpcSprite }
     | { kind: 'person'; personId: string; x: number; y: number; name: string }
     | { kind: 'clue'; item: WorldClueSprite }
     | { kind: 'enemy'; item: WorldEnemySprite }
+    | { kind: 'van'; x: number; y: number }
     | null = null;
 
   private modalBlocked = false;
@@ -248,9 +253,6 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildCampLandmarks(): void {
-    const medPos = tileToWorldCenter(26, 18.5);
-    this.add.image(medPos.x, medPos.y, 'tent_med').setDepth(2);
-
     const supplyPos = tileToWorldCenter(25, 23.6);
     this.add.image(supplyPos.x, supplyPos.y, 'tent_camp').setDepth(2);
 
@@ -259,11 +261,39 @@ export class WorldScene extends Phaser.Scene {
 
     const intelPos = tileToWorldCenter(33, 23.6);
     this.add.image(intelPos.x, intelPos.y, 'tent_camp').setDepth(2);
+
+    // Squad Transport Van (returns to Apartment HQ or Dr. Morales' Clinic in town)
+    const vanPos = tileToWorldCenter(SQUAD_VAN_TILE.x, SQUAD_VAN_TILE.y);
+    this.squadVanSprite = this.add.image(vanPos.x, vanPos.y, 'squad_van').setDepth(4);
+    this.squadVanLabel = this.add
+      .text(vanPos.x, vanPos.y - 38, t('van.label'), {
+        fontFamily: 'Segoe UI, system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        backgroundColor: 'rgba(10, 16, 24, 0.8)',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(9);
   }
 
   private buildNpcs(): void {
-    for (const def of NPCS) {
+    for (const def of FIELD_MISSION_NPCS) {
       const pos = tileToWorldCenter(def.tileX, def.tileY);
+
+      // Subtle scanning ring indicating teammate is actively investigating this zone
+      const scanRing = this.add.circle(pos.x, pos.y + 8, 22, 0x57d6be, 0.14).setDepth(3);
+      scanRing.setStrokeStyle(1.5, 0x57d6be, 0.5);
+      this.tweens.add({
+        targets: scanRing,
+        scale: 1.45,
+        alpha: 0.03,
+        duration: 1650,
+        repeat: -1,
+        ease: 'Sine.easeOut',
+      });
+
       const sprite = this.add.image(pos.x, pos.y, def.spriteKey).setDepth(5);
       const label = this.add
         .text(pos.x, pos.y - 34, def.name, {
@@ -271,18 +301,18 @@ export class WorldScene extends Phaser.Scene {
           fontSize: '11px',
           fontStyle: 'bold',
           color: '#edf4f9',
-          backgroundColor: 'rgba(10, 16, 24, 0.72)',
+          backgroundColor: 'rgba(10, 16, 24, 0.78)',
           padding: { x: 5, y: 2 },
         })
         .setOrigin(0.5)
         .setDepth(9);
 
       const roleLabel = this.add
-        .text(pos.x, pos.y + 26, t(def.roleKey), {
+        .text(pos.x, pos.y + 26, `🔍 ${t('npc.field.investigatingTag')}`, {
           fontFamily: 'Segoe UI, system-ui, sans-serif',
           fontSize: '10px',
-          color: def.kind === 'doctor' ? '#ff9f9f' : '#57d6be',
-          backgroundColor: 'rgba(10, 16, 24, 0.65)',
+          color: '#57d6be',
+          backgroundColor: 'rgba(10, 16, 24, 0.72)',
           padding: { x: 4, y: 1 },
         })
         .setOrigin(0.5)
@@ -748,17 +778,25 @@ export class WorldScene extends Phaser.Scene {
     );
 
     this.unsubs.push(
+      EventBus.on('mission:return_apartment', (payload) => {
+        GameState.returnToApartment(Boolean(payload?.openClinic));
+        this.scene.start('ApartmentScene');
+      }),
+    );
+
+    this.unsubs.push(
       EventBus.on('game:restart', () => {
         GameState.resetNewGame(true);
-        this.scene.restart();
+        this.scene.start('ApartmentScene');
       }),
     );
   }
 
   private refreshLocalizedLabels(): void {
     for (const npc of this.npcSprites) {
-      npc.roleLabel.setText(t(npc.def.roleKey));
+      npc.roleLabel.setText(`🔍 ${t('npc.field.investigatingTag')}`);
     }
+    this.squadVanLabel?.setText(t('van.label'));
     for (const alg of this.allergenVisuals) {
       alg.label.setText(t(getAllergenDef(alg.def.allergenId).nameKey));
     }
@@ -1106,6 +1144,22 @@ export class WorldScene extends Phaser.Scene {
         bestI = { kind: 'enemy', item: en };
       }
     }
+    if (this.squadVanSprite) {
+      const d = Phaser.Math.Distance.Between(
+        px,
+        py,
+        this.squadVanSprite.x,
+        this.squadVanSprite.y,
+      );
+      if (d < 96 && d < bestIDist) {
+        bestIDist = d;
+        bestI = {
+          kind: 'van',
+          x: this.squadVanSprite.x,
+          y: this.squadVanSprite.y,
+        };
+      }
+    }
     this.currentITarget = bestI;
 
     // Display floating world prompt above closest target
@@ -1156,6 +1210,8 @@ export class WorldScene extends Phaser.Scene {
           bestI.item.sprite.y - 54,
           `[I] ${t('prompt.challengeEnemy', { name: t(fDef.nameKey) })}`,
         );
+      } else if (bestI.kind === 'van') {
+        this.showPrompt(bestI.x, bestI.y - 52, `[I] ${t('prompt.squadVan')}`);
       } else {
         this.showPrompt(
           bestI.item.sprite.x,
@@ -1353,6 +1409,11 @@ export class WorldScene extends Phaser.Scene {
 
     if (target.kind === 'person') {
       EventBus.emit('modal:open', { type: 'person', personId: target.personId });
+      return;
+    }
+
+    if (target.kind === 'van') {
+      EventBus.emit('modal:open', { type: 'transport_van' });
       return;
     }
 

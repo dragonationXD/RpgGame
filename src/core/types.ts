@@ -98,6 +98,7 @@ export type MissingPersonStatus = 'missing' | 'clue_found' | 'rescued' | 'recove
 export type ItemCategory = 'consumable' | 'material' | 'relic' | 'equipment' | 'clue';
 
 export type ZoneId =
+  | 'apartment'
   | 'base_camp'
   | 'sunken_highway'
   | 'rusted_foundry'
@@ -213,6 +214,13 @@ export interface NpcDefinition {
   spriteKey: string;
   tileX: number;
   tileY: number;
+  aptTileX?: number;
+  aptTileY?: number;
+  aptGreetingKey?: string;
+  fieldZoneId?: ZoneId;
+  fieldLeadPersonId?: string;
+  fieldReportKey?: string;
+  inFieldMission?: boolean;
   buyCategories?: ItemCategory[];
   shopOffers?: ShopOffer[];
   intelOffers?: IntelOffer[];
@@ -369,13 +377,16 @@ export type ModalState =
   | { type: 'person'; personId: string }
   | { type: 'clue'; personId: string; alreadyDiscovered: boolean }
   | { type: 'victory' }
-  | { type: 'blood_death'; bloodPercent: number };
+  | { type: 'blood_death'; bloodPercent: number }
+  | { type: 'transport_van' };
 
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
   bloodPercent: number;
   isDeadByBloodLoss: boolean;
+  inApartment: boolean;
+  missionStarted: boolean;
   stamina: number;
   maxStamina: number;
   credits: number;

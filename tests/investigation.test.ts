@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { GameState } from '../src/core/GameState';
 import type { EquipSlot } from '../src/core/types';
+import { buildApartmentTileGrid, isAptSolidTile } from '../src/data/apartmentMap';
+import { APARTMENT_NPCS, FIELD_MISSION_NPCS } from '../src/data/npcs';
 import { WORLD_OBSTACLES } from '../src/data/worldMap';
 import { InventorySystem } from '../src/systems/InventorySystem';
 import { InvestigationSystem } from '../src/systems/InvestigationSystem';
@@ -72,5 +75,49 @@ describe('Party, Physical Labor, and Investigation systems', () => {
     const summary = investigation.getSummary();
     expect(summary.resolvedCount).toBe(5);
     expect(summary.expeditionComplete).toBe(true);
+  });
+
+  it('starts Level 1 in the Apartment without Dr. Morales and deploys squad across Valley zones', () => {
+    GameState.resetNewGame(false);
+    expect(GameState.inApartment).toBe(true);
+    expect(GameState.currentZone).toBe('apartment');
+    expect(GameState.missionStarted).toBe(false);
+
+    // Apartment has all 4 squad teammates and NO Dr. Morales
+    expect(APARTMENT_NPCS).toHaveLength(4);
+    expect(APARTMENT_NPCS.some((n) => n.kind === 'doctor')).toBe(false);
+    const investigator = APARTMENT_NPCS.find((n) => n.kind === 'investigator')!;
+    expect(investigator.name).toBe('Valeria Cole');
+
+    const aptGrid = buildApartmentTileGrid();
+    for (const npc of APARTMENT_NPCS) {
+      expect(isAptSolidTile(aptGrid[npc.aptTileY!][npc.aptTileX!])).toBe(false);
+    }
+
+    // Valley mission excludes Dr. Morales and scatters all 4 teammates across distinct zones
+    expect(FIELD_MISSION_NPCS).toHaveLength(4);
+    expect(FIELD_MISSION_NPCS.some((n) => n.kind === 'doctor')).toBe(false);
+    const zones = new Set(FIELD_MISSION_NPCS.map((n) => n.fieldZoneId));
+    expect(zones).toEqual(
+      new Set(['sunken_highway', 'rusted_foundry', 'whispering_pines', 'dead_signal_ridge']),
+    );
+    for (const npc of FIELD_MISSION_NPCS) {
+      expect(npc.fieldLeadPersonId).toBeTruthy();
+      expect(npc.fieldReportKey).toBeTruthy();
+    }
+
+    // Deploying via Valeria transitions into the Valley mission
+    GameState.deployToValley();
+    expect(GameState.inApartment).toBe(false);
+    expect(GameState.missionStarted).toBe(true);
+    expect(GameState.currentZone).toBe('base_camp');
+
+    // Returning via squad van to Dr. Morales' Clinic preserves mission progress
+    GameState.returnToApartment(true);
+    expect(GameState.inApartment).toBe(true);
+    expect(GameState.currentZone).toBe('apartment');
+    expect(GameState.missionStarted).toBe(true);
+    expect(GameState.consumePendingClinicOpen()).toBe(true);
+    expect(GameState.consumePendingClinicOpen()).toBe(false);
   });
 });

@@ -52,6 +52,7 @@ export const es: Record<keyof typeof en, string> = {
   'ui.backToCamp': 'Volver al Campo',
 
   // Zones
+  'zone.apartment': 'Apartamento del Equipo (Nivel 1)',
   'zone.base_camp': 'Campamento Base',
   'zone.sunken_highway': 'Autopista Hundida (NO)',
   'zone.rusted_foundry': 'Fundición Oxidada (NE)',
@@ -67,6 +68,25 @@ export const es: Record<keyof typeof en, string> = {
   'prompt.interactPerson': 'Revisar a {name}',
   'prompt.interactClue': 'Examinar pista',
   'prompt.clearing': 'Despejando...',
+  'prompt.clinicDoor': 'Ir a la Clínica de la Dra. Morales',
+  'prompt.squadVan': 'Transporte del Equipo',
+
+  // Apartment HQ (Level 1)
+  'apt.room.briefing': 'Sala de Misiones',
+  'apt.room.workshop': 'Taller',
+  'apt.room.kitchen': 'Cocina y Suministros',
+  'apt.room.bunks': 'Dormitorio',
+  'apt.room.intel': 'Sala de Radio e Intel',
+  'apt.clinicDoorLabel': 'Salida → Clínica Dra. Morales',
+
+  // Squad Transport Van
+  'van.label': 'Camioneta del Equipo',
+  'van.title': 'Transporte del Equipo',
+  'van.subtitle': 'Viajar entre el Valle y la ciudad',
+  'van.desc':
+    'La Dra. Clara Morales atiende únicamente en su Clínica en la ciudad. ¿A dónde quieres ir?',
+  'van.goToClinicBtn': 'Ir a la Clínica de la Dra. Morales',
+  'van.goToApartmentBtn': 'Volver al Apartamento del Equipo',
 
   // Toasts & Feedback
   'toast.pickedUp': 'Recogiste: {item} x{qty}',
@@ -86,7 +106,7 @@ export const es: Record<keyof typeof en, string> = {
   'toast.toolUpgraded': '¡Herramienta mejorada a {tool}!',
   'toast.intelPurchased': '¡Inteligencia de sector añadida al minimapa!',
   'toast.clueFound': '¡Nueva pista registrada para {name}!',
-  'toast.clueRepeat': 'Ya examinada. Regresa con Marcus Cole para revisarla.',
+  'toast.clueRepeat': 'Ya examinada. Regresa con Valeria Cole para revisarla.',
   'toast.personRescued': 'CON VIDA: ¡{name} rescatado/a! +{credits} cr',
   'toast.personRecovered': 'FALLECIDO/A: Restos de {name} documentados y recuperados. +{credits} cr',
   'toast.healedComplete': 'Tratamiento completo ({grade}): +{hp}% Sangre, {cured} lesiones curadas.',
@@ -94,7 +114,9 @@ export const es: Record<keyof typeof en, string> = {
   'toast.healedAborted': 'Cirugía interrumpida. Se guardó el estado actual del paciente.',
   'toast.abortedWithLosses': 'Saliste de cirugía — pérdidas permanentes guardadas: {losses}.',
   'toast.healedFailed': '¡Paciente desestabilizado! La Dra. Morales te estabilizó de emergencia.',
-  'toast.allCasesResolved': '¡Los 5 desaparecidos resueltos! Habla con Marcus Cole o revisa el informe.',
+  'toast.allCasesResolved': '¡Los 5 desaparecidos resueltos! Habla con Valeria Cole o revisa el informe.',
+  'toast.missionDeployed': '¡Misión iniciada! El equipo se desplegó por distintas zonas del valle para investigar.',
+  'toast.fieldLeadMarked': 'Nuevo hallazgo compartido: ¡sector de {name} marcado en tu minimapa!',
   'toast.allergicReaction': '¡REACCIÓN ALÉRGICA EN TODO EL CUERPO ({allergen})! -{damage}% Sangre, -{stamina} EN ({body} + {face}).',
   'toast.allergicItemReaction': '¡ALERGIA ACTIVADA: {item} contiene {allergen}! -{damage}% Sangre ({body} + {face}).',
   'toast.bloodDeath': 'PÉRDIDA CRÍTICA DE SANGRE ({pct}%): Exek no sobrevivió.',
@@ -390,7 +412,31 @@ export const es: Record<keyof typeof en, string> = {
   'npc.investigator.greeting':
     'Tráeme cada pista que encuentres. Debemos dar cuenta de los 5 desaparecidos — vivos o muertos.',
   'npc.investigator.revealBtn': 'Analizar Pistas (Revelar Sectores)',
-  'npc.investigator.revealedMsg': 'Marcus cruzó los registros del valle y marcó los sectores restantes.',
+  'npc.investigator.aptGreeting':
+    'Todo el equipo está listo aquí en el apartamento. La Dra. Morales se quedó en su clínica en la ciudad — usa la puerta principal si necesitas atención médica. Cuando estés listo, iniciaré el despliegue hacia el valle.',
+  'npc.investigator.aptBriefingNote':
+    'Habla con Valeria para iniciar la Misión en el Valle. Al desplegarte, los 4 compañeros investigarán distintas zonas del mapa.',
+  'npc.investigator.startMissionBtn': 'Iniciar Misión en el Valle',
+  'npc.investigator.redeployBtn': 'Volver a la Misión en el Valle',
+  'npc.investigator.fieldReport':
+    'Estoy revisando el derrumbe en la Autopista Hundida. La tela reflectante apunta a que Mateo Cruz quedó atrapado al norte.',
+  'npc.mechanic.aptGreeting':
+    'Estoy preparando las herramientas en el taller. Al salir de misión, iré a la Fundición Oxidada para inspeccionar las válvulas y buscar pistas.',
+  'npc.mechanic.fieldReport':
+    'Revisé el perímetro de la fundición: tuberías rotas y marcas recientes apuntan más adentro hacia la Dra. Hannah Lind.',
+  'npc.merchant_supply.aptGreeting':
+    'Alisto vendas, vendas compresivas y raciones en la cocina. Cuando Valeria dé la orden, exploraré Pinos Susurrantes en busca de rastros.',
+  'npc.merchant_supply.fieldReport':
+    'Vi huellas frescas y rastros de fogata hacia el sur de Pinos Susurrantes — todo apunta a Lucas Bennett.',
+  'npc.merchant_intel.aptGreeting':
+    'Estoy triangulando señales de radio desde el estudio. En el valle vigilaré Cresta Sin Señal para rastrear los transpondedores perdidos.',
+  'npc.merchant_intel.fieldReport':
+    'Capté un eco de transpondedor desde la torre repetidora — coincide con la señal de Nadia Okafor.',
+  'npc.field.investigatingTag': 'Investigando',
+  'npc.field.reportHeader': 'Investigación de Campo',
+  'npc.field.markMapBtn': 'Marcar Hallazgo en Minimapa',
+  'npc.field.alreadyMarked': 'Sector Marcado en el Minimapa',
+  'npc.investigator.revealedMsg': 'Valeria cruzó los registros del valle y marcó los sectores restantes.',
   'npc.investigator.viewCasesBtn': 'Abrir Expedientes',
   'npc.investigator.viewVictoryBtn': 'Ver Informe de Expedición',
   'npc.merchant_supply.greeting':
@@ -665,8 +711,8 @@ export const es: Record<keyof typeof en, string> = {
   'hero.alex.title': 'Vanguardia',
   'hero.elena.name': 'Elena Vance',
   'hero.elena.title': 'Maga Técnica',
-  'hero.marcus.name': 'Marcus Cole',
-  'hero.marcus.title': 'Táctico',
+  'hero.marcus.name': 'Valeria Cole',
+  'hero.marcus.title': 'Investigadora',
 
   'enemy.ember_scout.name': 'Explorador Ígneo',
   'enemy.ember_scout.title': 'Dron de Fuego',

@@ -256,15 +256,19 @@ export const TextureGenerator = {
       }),
     );
 
-    makeCanvas(scene, 'npc_investigator', 48, 48, (ctx) =>
+    makeCanvas(scene, 'npc_investigator', 48, 48, (ctx) => {
       drawPersonSprite(ctx, {
         coat: '#425269',
         accent: '#8db7f0',
         hair: '#2c3038',
         skin: '#e4b897',
         badge: 'book',
-      }),
-    );
+      });
+      // Valeria Cole's side hair locks
+      ctx.fillStyle = '#2c3038';
+      ctx.fillRect(15.5, 11, 3, 9);
+      ctx.fillRect(29.5, 11, 3, 9);
+    });
 
     makeCanvas(scene, 'npc_merchant_supply', 48, 48, (ctx) =>
       drawPersonSprite(ctx, {
@@ -866,6 +870,247 @@ export const TextureGenerator = {
     drawAllergenPatch('allergen_wasp_venom', 'rgba(250,204,21,0.80)', 'rgba(250,204,21,0.24)');
     drawAllergenPatch('allergen_mold_mildew', 'rgba(82,143,104,0.76)', 'rgba(82,143,104,0.22)');
     drawAllergenPatch('allergen_nickel_alloy', 'rgba(148,163,184,0.78)', 'rgba(148,163,184,0.22)');
+
+    // --- Apartment HQ Tiles (Level 1) ---
+    makeCanvas(scene, 'tile_apt_wood', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#5a4332';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#664d3a';
+      for (let row = 0; row < 4; row += 1) {
+        ctx.fillRect(0, row * 12, w, 10);
+      }
+      ctx.strokeStyle = 'rgba(32, 20, 12, 0.35)';
+      ctx.lineWidth = 1;
+      for (let row = 0; row < 4; row += 1) {
+        ctx.beginPath();
+        ctx.moveTo(0, row * 12);
+        ctx.lineTo(w, row * 12);
+        ctx.stroke();
+        const seam = (row % 2 === 0 ? 18 : 34);
+        ctx.beginPath();
+        ctx.moveTo(seam, row * 12);
+        ctx.lineTo(seam, (row + 1) * 12);
+        ctx.stroke();
+      }
+    });
+
+    makeCanvas(scene, 'tile_apt_rug', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#244b52';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(242, 180, 80, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = 'rgba(87, 214, 190, 0.12)';
+      ctx.fillRect(10, 10, w - 20, h - 20);
+    });
+
+    makeCanvas(scene, 'tile_apt_tile', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#47505c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#515b69';
+      ctx.fillRect(2, 2, 21, 21);
+      ctx.fillRect(25, 25, 21, 21);
+      ctx.strokeStyle = 'rgba(20, 26, 34, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+    });
+
+    makeCanvas(scene, 'tile_apt_wall', 48, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#202630';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#3c4552';
+      ctx.fillRect(0, 0, w, 34);
+      ctx.fillStyle = '#4e5868';
+      ctx.fillRect(2, 2, w - 4, 24);
+      // Warm wooden baseboard
+      ctx.fillStyle = '#4a3525';
+      ctx.fillRect(0, 34, w, 14);
+      ctx.fillStyle = '#634832';
+      ctx.fillRect(0, 34, w, 3);
+    });
+
+    // --- Apartment Furniture & Props ---
+    makeCanvas(scene, 'apt_briefing_table', 96, 64, (ctx, w, h) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.roundRect(6, 10, w - 8, h - 8, 8);
+      ctx.fill();
+      ctx.fillStyle = '#593d28';
+      ctx.beginPath();
+      ctx.roundRect(2, 2, w - 8, h - 12, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#362315';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Valley map pinned on table
+      ctx.fillStyle = '#efe5cf';
+      ctx.fillRect(14, 10, 62, 34);
+      ctx.fillStyle = '#477a66';
+      ctx.fillRect(22, 16, 16, 10);
+      ctx.fillStyle = '#7d6352';
+      ctx.fillRect(46, 16, 20, 12);
+      ctx.fillStyle = '#556e4d';
+      ctx.fillRect(24, 30, 18, 10);
+      // Red investigation pins & string
+      ctx.strokeStyle = '#c83232';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(28, 22);
+      ctx.lineTo(54, 20);
+      ctx.lineTo(35, 35);
+      ctx.stroke();
+      for (const [px, py] of [[28, 22], [54, 20], [35, 35]]) {
+        ctx.fillStyle = '#e53935';
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    makeCanvas(scene, 'apt_workbench', 80, 48, (ctx) => {
+      ctx.fillStyle = '#454e59';
+      ctx.fillRect(2, 6, 76, 36);
+      ctx.fillStyle = '#6c7785';
+      ctx.fillRect(4, 8, 72, 28);
+      ctx.strokeStyle = '#262b33';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 6, 76, 36);
+      // Tools & scrap
+      ctx.fillStyle = '#d47431';
+      ctx.fillRect(10, 14, 18, 12);
+      ctx.fillStyle = '#dbe4ee';
+      ctx.fillRect(40, 18, 24, 4);
+      ctx.fillStyle = '#57d6be';
+      ctx.beginPath();
+      ctx.arc(62, 24, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'apt_pantry', 80, 48, (ctx) => {
+      ctx.fillStyle = '#38463e';
+      ctx.fillRect(2, 6, 76, 36);
+      ctx.strokeStyle = '#1f2924';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 6, 76, 36);
+      // Supply crates & medbox
+      ctx.fillStyle = '#d9a452';
+      ctx.fillRect(10, 12, 18, 22);
+      ctx.fillStyle = '#f2f5f7';
+      ctx.fillRect(34, 14, 16, 16);
+      ctx.fillStyle = '#e54545';
+      ctx.fillRect(40.5, 17, 3, 10);
+      ctx.fillRect(37, 20.5, 10, 3);
+      ctx.fillStyle = '#58cf85';
+      ctx.fillRect(56, 14, 14, 20);
+    });
+
+    makeCanvas(scene, 'apt_radio_desk', 80, 48, (ctx) => {
+      ctx.fillStyle = '#3b2d47';
+      ctx.fillRect(2, 6, 76, 36);
+      ctx.strokeStyle = '#211829';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 6, 76, 36);
+      // Monitor & radio
+      ctx.fillStyle = '#101824';
+      ctx.fillRect(10, 11, 28, 20);
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(13, 14, 22, 2);
+      ctx.fillRect(13, 19, 14, 2);
+      ctx.fillRect(13, 24, 18, 2);
+      ctx.fillStyle = '#b18cf5';
+      ctx.fillRect(48, 13, 22, 18);
+      ctx.fillStyle = '#e8cf54';
+      ctx.beginPath();
+      ctx.arc(54, 22, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'apt_sofa', 80, 44, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.roundRect(4, 12, 74, 30, 8);
+      ctx.fill();
+      ctx.fillStyle = '#2e5963';
+      ctx.beginPath();
+      ctx.roundRect(2, 4, 76, 34, 8);
+      ctx.fill();
+      ctx.fillStyle = '#3b717d';
+      ctx.fillRect(10, 14, 60, 20);
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(16, 16, 14, 10);
+      ctx.fillRect(50, 16, 14, 10);
+    });
+
+    makeCanvas(scene, 'apt_bed', 56, 76, (ctx) => {
+      ctx.fillStyle = '#3a2b20';
+      ctx.fillRect(2, 2, 52, 72);
+      ctx.fillStyle = '#e8eef5';
+      ctx.fillRect(6, 6, 44, 18);
+      ctx.fillStyle = '#476885';
+      ctx.fillRect(6, 26, 44, 44);
+      ctx.fillStyle = '#57d6be';
+      ctx.fillRect(6, 26, 44, 6);
+    });
+
+    makeCanvas(scene, 'apt_clinic_door', 64, 48, (ctx) => {
+      ctx.fillStyle = '#5e432b';
+      ctx.fillRect(6, 4, 52, 40);
+      ctx.strokeStyle = '#f2b450';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(6, 4, 52, 40);
+      // Red cross plaque indicating town clinic exit
+      ctx.fillStyle = '#edf2f7';
+      ctx.beginPath();
+      ctx.roundRect(21, 12, 22, 22, 4);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(30, 16, 4, 14);
+      ctx.fillRect(25, 21, 14, 4);
+      // Door handle
+      ctx.fillStyle = '#f2b450';
+      ctx.beginPath();
+      ctx.arc(50, 26, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    makeCanvas(scene, 'squad_van', 96, 58, (ctx) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.beginPath();
+      ctx.ellipse(48, 48, 44, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Body
+      ctx.fillStyle = '#2d4b59';
+      ctx.beginPath();
+      ctx.roundRect(6, 12, 84, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#57d6be';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Windshield
+      ctx.fillStyle = '#9be7f5';
+      ctx.beginPath();
+      ctx.roundRect(66, 16, 18, 16, 3);
+      ctx.fill();
+      // Rescue stripe & cross accent
+      ctx.fillStyle = '#f2b450';
+      ctx.fillRect(8, 30, 80, 4);
+      ctx.fillStyle = '#edf2f7';
+      ctx.fillRect(24, 16, 20, 12);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(32.5, 17.5, 3, 9);
+      ctx.fillRect(29.5, 20.5, 9, 3);
+      // Wheels
+      ctx.fillStyle = '#141920';
+      ctx.beginPath();
+      ctx.arc(24, 45, 7, 0, Math.PI * 2);
+      ctx.arc(72, 45, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(24, 45, 3, 0, Math.PI * 2);
+      ctx.arc(72, 45, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
   },
 
   /**

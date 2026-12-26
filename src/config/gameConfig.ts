@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ApartmentScene } from '../scenes/ApartmentScene';
 import { BootScene } from '../scenes/BootScene';
 import { CombatScene } from '../scenes/CombatScene';
 import { DoctorMinigameScene } from '../scenes/DoctorMinigameScene';
@@ -23,6 +24,6 @@ export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameCon
         debug: false,
       },
     },
-    scene: [BootScene, TitleScene, WorldScene, DoctorMinigameScene, CombatScene],
+    scene: [BootScene, TitleScene, ApartmentScene, WorldScene, DoctorMinigameScene, CombatScene],
   };
 }

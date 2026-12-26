@@ -25,6 +25,8 @@ export interface GameEventMap {
   'clue:discovered': { personId: string };
   'world:started': void;
   'game:restart': void;
+  'mission:deploy': void;
+  'mission:return_apartment': { openClinic?: boolean };
 }
 
 type Listener<T> = (payload: T) => void;
